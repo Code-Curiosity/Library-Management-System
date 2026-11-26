@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Home — Library Management System{% endblock %}
+
+{% block content %}
+<div class="text-center py-5">
+    <h1><i class="bi bi-book"></i> Library Management System</h1>
+    <p class="lead text-muted mt-3">
+        A complete library management product for real-world use.
+    </p>
+
+    {% if user.is_authenticated %}
+        <div class="row justify-content-center mt-4">
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">Welcome, {{ user.get_full_name|default:user.email }}!</h5>
+                        <p class="card-text text-muted">Dashboard and features coming soon.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <a href="{% url 'accounts:login' %}" class="btn btn-primary btn-lg mt-3">
+            <i class="bi bi-box-arrow-in-right"></i> Staff Login
+        </a>
+    {% endif %}
+</div>
+{% endblock %}

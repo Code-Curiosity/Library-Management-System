@@ -1,0 +1,32 @@
+/* Library Management System — custom styles */
+
+/* Keep it minimal; Bootstrap handles most styling */
+
+body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+main {
+    flex: 1;
+}
+
+/* Barcode scan input — make it obvious */
+.scan-input {
+    font-size: 1.25rem;
+    font-family: monospace;
+    letter-spacing: 0.05em;
+}
+
+/* Overdue highlight */
+.text-overdue {
+    color: #dc3545 !important;
+    font-weight: 600;
+}
+
+/* Fine amount */
+.text-fine {
+    color: #fd7e14;
+    font-weight: 600;
+}
