@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Pay Fine Online{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-md-6"><div class="card"><div class="card-body p-4">
+    <h3>Pay Fine Online (Razorpay)</h3>
+    <p>Fine #{{ fine.pk }}: {{ fine.description }}<br>
+       Amount: <strong class="fs-4">₹{{ fine.amount }}</strong><br>
+       Order ID: <code>{{ payment.gateway_order_id }}</code></p>
+    {% if razorpay_key_id %}
+        <button id="rzp-button" class="btn btn-primary btn-lg w-100">Pay ₹{{ fine.amount }} with Razorpay</button>
+        <form id="rzp-callback-form" method="post" action="{% url 'payments:razorpay_callback' %}" class="d-none">
+            {% csrf_token %}
+            <input type="hidden" name="razorpay_order_id" id="rzp_order_id">
+            <input type="hidden" name="razorpay_payment_id" id="rzp_payment_id">
+            <input type="hidden" name="razorpay_signature" id="rzp_signature">
+        </form>
+        <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+        <script>
+            document.getElementById("rzp-button").onclick = function (e) {
+                e.preventDefault();
+                var rzp = new Razorpay({
+                    key: "{{ razorpay_key_id }}",
+                    amount: "{{ amount_paise }}",
+                    currency: "INR",
+                    name: "{{ library_name }}",
+                    description: "Library Fine #{{ fine.pk }}",
+                    order_id: "{{ payment.gateway_order_id }}",
+                    handler: function (response) {
+                        document.getElementById("rzp_order_id").value = response.razorpay_order_id;
+                        document.getElementById("rzp_payment_id").value = response.razorpay_payment_id;
+                        document.getElementById("rzp_signature").value = response.razorpay_signature;
+                        document.getElementById("rzp-callback-form").submit();
+                    }
+                });
+                rzp.open();
+            };
+        </script>
+    {% else %}
+        <div class="alert alert-warning">
+            Razorpay keys are not configured in <code>.env</code> yet. Use
+            <a href="{% url 'payments:manual_upi_submit' fine.pk %}">Manual UPI Reference</a> or pay cash at the desk.
+        </div>
+    {% endif %}
+</div></div></div></div>
+{% endblock %}

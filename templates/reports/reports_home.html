@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Reports — Library Management System{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Reports &amp; CSV Exports</h2>
+    <div class="d-flex gap-2">
+        <a href="{% url 'reports:export_csv' 'overdue' %}" class="btn btn-sm btn-outline-primary">CSV: Overdue</a>
+        <a href="{% url 'reports:export_csv' 'collections' %}" class="btn btn-sm btn-outline-primary">CSV: Collections</a>
+        <a href="{% url 'reports:export_csv' 'members' %}" class="btn btn-sm btn-outline-primary">CSV: Members</a>
+        <a href="{% url 'reports:export_csv' 'inventory' %}" class="btn btn-sm btn-outline-primary">CSV: Inventory</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><div class="card"><div class="card-body">
+        <h5>Today's Cash &amp; Collections</h5>
+        <ul class="list-unstyled mb-0">
+            {% for row in cash_summary %}
+                <li>{{ row.mode }} ({{ row.purpose }}): <strong>₹{{ row.total }}</strong> ({{ row.count }})</li>
+            {% empty %}<li class="text-muted">No collections today.</li>{% endfor %}
+        </ul>
+    </div></div></div>
+    <div class="col-md-4"><div class="card"><div class="card-body">
+        <h5>Members by Type &amp; Status</h5>
+        <ul class="list-unstyled mb-0">
+            {% for row in member_summary %}
+                <li>{{ row.member_type }} / {{ row.status }}: <strong>{{ row.count }}</strong></li>
+            {% empty %}<li class="text-muted">No members.</li>{% endfor %}
+        </ul>
+    </div></div></div>
+    <div class="col-md-4"><div class="card"><div class="card-body">
+        <h5>Inventory by Status</h5>
+        <ul class="list-unstyled mb-0">
+            {% for row in inventory_summary %}
+                <li>{{ row.status }}: <strong>{{ row.count }}</strong></li>
+            {% empty %}<li class="text-muted">No copies.</li>{% endfor %}
+        </ul>
+    </div></div></div>
+</div>
+
+<h4>Overdue Loans</h4>
+<table class="table table-sm table-striped mb-4">
+    <thead><tr><th>Member</th><th>Title</th><th>Barcode</th><th>Due Date</th></tr></thead>
+    <tbody>
+        {% for l in overdue_loans %}
+        <tr><td>{{ l.member.member_no }} — {{ l.member.full_name }}</td><td>{{ l.book.title }}</td><td>{{ l.copy.barcode }}</td><td class="text-danger">{{ l.due_date }}</td></tr>
+        {% empty %}<tr><td colspan="4" class="text-muted">No overdue loans.</td></tr>{% endfor %}
+    </tbody>
+</table>
+
+<h4>Popular Books</h4>
+<table class="table table-sm table-striped">
+    <thead><tr><th>Title</th><th>Category</th><th>Total Loans</th></tr></thead>
+    <tbody>
+        {% for b in popular_books %}
+        <tr><td>{{ b.title }}</td><td>{{ b.category.name }}</td><td>{{ b.loan_count }}</td></tr>
+        {% empty %}<tr><td colspan="3" class="text-muted">No books.</td></tr>{% endfor %}
+    </tbody>
+</table>
+{% endblock %}

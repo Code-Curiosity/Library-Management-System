@@ -1,7 +1,7 @@
 # inventory
 
-**Purpose:** Physical copies, barcodes, condition tracking.
+**Purpose:** Physical BookCopy objects with unique barcodes, shelf locations, condition tracking, and DamageRecord.
 
-**Main service functions:** (to be filled as features are built)
-
-**Called by:** (to be filled)
+**Main service functions (`services.py`):**
+- `add_copies(...)` — creates physical copies with sequential `LIB-XXXXXX` barcodes (audited)
+- `update_copy_status(...)` — marks copies `IN_REPAIR` / `WITHDRAWN`

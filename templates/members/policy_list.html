@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Membership Fees &amp; Caution Money — Admin{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <h2 class="mb-0">Membership Fees &amp; Caution Money</h2>
+    <small class="text-muted">Controls what desk staff collect when registering Students, Employees, and Outsider Members</small>
+</div>
+
+<div class="card"><div class="card-body p-0">
+    <table class="table table-hover align-middle mb-0">
+        <thead>
+            <tr>
+                <th>Member Type</th>
+                <th>Max Books Total</th>
+                <th>Default Validity (Days)</th>
+                <th>6-Month Fee</th>
+                <th>12-Month Fee</th>
+                <th>Refundable Deposit / Caution Money</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in policies %}
+            <tr>
+                <td><strong>{{ p.get_member_type_display }}</strong></td>
+                <td>{{ p.max_books_total }}</td>
+                <td>{{ p.validity_days|default:"No expiry" }}</td>
+                <td>₹{{ p.membership_fee_6m }}</td>
+                <td>₹{{ p.membership_fee }}</td>
+                <td><strong>₹{{ p.deposit_amount }}</strong></td>
+                <td><a href="{% url 'members:policy_edit' p.pk %}" class="btn btn-sm btn-outline-primary">Edit</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div></div>
+{% endblock %}

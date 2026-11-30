@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Loan Rules — Admin{% endblock %}
+{% block content %}
+<h2 class="mb-3">Loan Rules (Member Type × Item Type)</h2>
+<table class="table table-sm table-striped align-middle">
+    <thead>
+        <tr>
+            <th>Member Type</th><th>Item Type</th><th>Borrow?</th><th>Max Books</th>
+            <th>Loan Days</th><th>Renewals</th><th>Renew Days</th><th>Fine/Day</th>
+            <th>Grace</th><th>Wait Days</th><th>Holds</th><th>Auto-Lost</th><th></th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for r in rules %}
+        <tr>
+            <td>{{ r.get_member_type_display }}</td>
+            <td>{{ r.get_item_type_display }}</td>
+            <td>{% if r.can_borrow and not r.in_library_only %}✅{% elif r.in_library_only %}In-library{% else %}❌{% endif %}</td>
+            <td>{{ r.max_books }}</td><td>{{ r.loan_days }}</td><td>{{ r.max_renewals }}</td>
+            <td>{{ r.renewal_days }}</td><td>₹{{ r.fine_per_day }}</td><td>{{ r.grace_days }}</td>
+            <td>{{ r.same_title_wait_days }}</td><td>{{ r.max_holds }}</td><td>{{ r.auto_lost_after_days|default:"—" }}</td>
+            <td><a href="{% url 'circulation:rule_edit' r.pk %}" class="btn btn-sm btn-outline-primary">Edit</a></td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

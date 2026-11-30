@@ -1,7 +1,7 @@
 # catalog
 
-**Purpose:** Book titles, authors, categories, search.
+**Purpose:** Managed Authors, Categories, Book titles, and HTMX search-as-you-type.
 
-**Main service functions:** (to be filled as features are built)
-
-**Called by:** (to be filled)
+**Main service functions (`services.py`):**
+- `create_or_update_book(...)` — creates/edits a Book title with managed Authors (audited)
+- `search_books(...)` — filters active books and annotates `total_copies` and `available_copies`

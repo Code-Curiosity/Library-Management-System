@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}My Portal — {{ member.full_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1">Welcome, {{ member.full_name }}</h2>
+        <span class="badge bg-dark">{{ member.get_member_type_display }}</span>
+        <code class="ms-1">{{ member.member_no }}</code>
+        <span class="text-muted ms-2 small">Valid until: <strong>{{ member.valid_until|default:"No expiry" }}</strong></span>
+    </div>
+    <a href="{% url 'catalog:book_list' %}" class="btn btn-primary mt-2 mt-md-0">
+        <i class="bi bi-search me-1"></i> Search Catalog
+    </a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><div class="card p-3">
+        <div class="text-muted small">Active Loans</div>
+        <div class="fs-3 fw-bold text-primary">{{ open_loans.count }}</div>
+    </div></div>
+    <div class="col-6 col-md-3"><div class="card p-3">
+        <div class="text-muted small">Active Holds</div>
+        <div class="fs-3 fw-bold">{{ holds.count }}</div>
+    </div></div>
+    <div class="col-6 col-md-3"><div class="card p-3">
+        <div class="text-muted small">Caution / Deposit Held</div>
+        <div class="fs-3 fw-bold">₹{{ member.deposit_paid }}</div>
+    </div></div>
+    <div class="col-6 col-md-3"><div class="card p-3">
+        <div class="text-muted small">Receipts</div>
+        <div class="fs-3 fw-bold text-success">{{ receipts.count }}</div>
+    </div></div>
+</div>
+
+<div class="card mb-4"><div class="card-body">
+    <h5 class="card-title mb-3">My Active Loans</h5>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Title</th><th>Barcode</th><th>Due Date</th><th>Renewals</th><th>Accruing Fine</th><th></th></tr></thead>
+            <tbody>
+                {% for loan in open_loans %}
+                <tr>
+                    <td><strong>{{ loan.book.title }}</strong></td>
+                    <td><code>{{ loan.copy.barcode }}</code></td>
+                    <td>{{ loan.due_date }}</td>
+                    <td>{{ loan.renew_count }} / {{ loan.rule_max_renewals }}</td>
+                    <td>{% if loan.accruing_fine > 0 %}<span class="text-danger fw-bold">₹{{ loan.accruing_fine }}</span>{% else %}₹0.00{% endif %}</td>
+                    <td>
+                        <form method="post" action="{% url 'circulation:renew' loan.pk %}">{% csrf_token %}
+                            <button class="btn btn-sm btn-outline-primary">Renew</button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}<tr><td colspan="6" class="text-muted text-center py-3">You have no books checked out right now.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div></div>
+
+<div class="row g-4">
+    <div class="col-md-6">
+        <div class="card h-100"><div class="card-body">
+            <h5 class="card-title mb-3">My Fines</h5>
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Reason</th><th>Amount</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                    {% for f in fines %}
+                    <tr>
+                        <td>{{ f.reason }}<br><small class="text-muted">{{ f.description }}</small></td>
+                        <td><strong>₹{{ f.amount }}</strong></td>
+                        <td><span class="badge bg-{% if f.status == 'PAID' %}success{% elif f.status == 'WAIVED' %}info{% else %}warning text-dark{% endif %}">{{ f.status }}</span></td>
+                        <td>
+                            {% if f.status == 'PENDING' %}
+                                <a href="{% url 'payments:online_start' f.pk %}" class="btn btn-sm btn-primary">Pay</a>
+                                <a href="{% url 'payments:manual_upi_submit' f.pk %}" class="btn btn-sm btn-outline-secondary">UPI Ref</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}<tr><td colspan="4" class="text-muted text-center py-3">No fines on your account.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div></div>
+    </div>
+    <div class="col-md-6">
+        <div class="card h-100"><div class="card-body">
+            <h5 class="card-title mb-3">My Holds &amp; Receipts</h5>
+            <h6 class="text-muted small text-uppercase">Holds</h6>
+            <table class="table table-sm mb-3">
+                <tbody>
+                    {% for h in holds %}
+                    <tr>
+                        <td>{{ h.book.title }}</td>
+                        <td><span class="badge bg-secondary">{{ h.status }}</span> {{ h.ready_until|default:"" }}</td>
+                        <td>
+                            <form method="post" action="{% url 'reservations:cancel' h.pk %}">{% csrf_token %}
+                                <button class="btn btn-sm btn-outline-danger py-0">Cancel</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}<tr><td class="text-muted small">No active holds.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+            <h6 class="text-muted small text-uppercase">Receipts</h6>
+            <table class="table table-sm mb-0">
+                <tbody>
+                    {% for p in receipts %}
+                    <tr>
+                        <td><code>{{ p.receipt_no }}</code></td>
+                        <td>{{ p.get_purpose_display }} — ₹{{ p.amount }}</td>
+                        <td><a href="{% url 'payments:receipt' p.pk %}" class="btn btn-sm btn-outline-secondary py-0">View</a></td>
+                    </tr>
+                    {% empty %}<tr><td class="text-muted small">No receipts yet.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div></div>
+    </div>
+</div>
+{% endblock %}

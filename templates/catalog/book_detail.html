@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}{{ book.title }} — Catalog{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h2>{{ book.title }}</h2>
+        <p class="text-muted mb-1">
+            by {% for a in book.authors.all %}{{ a.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+            | {{ book.category.name }} | <span class="badge bg-secondary">{{ book.get_item_type_display }}</span>
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        {% if user.is_superuser or perms.catalog.manage_catalog %}
+            <a href="{% url 'catalog:book_edit' book.pk %}" class="btn btn-outline-primary">Edit Title</a>
+        {% endif %}
+        {% if user.is_superuser or perms.inventory.manage_inventory %}
+            <a href="{% url 'inventory:add_copies' book.pk %}" class="btn btn-primary">+ Add Copies</a>
+            <a href="{% url 'inventory:print_labels' book.pk %}" class="btn btn-outline-secondary">Print Labels</a>
+        {% endif %}
+    </div>
+</div>
+
+{% if member_rule %}
+<div class="alert alert-info">
+    {% if member_rule.can_borrow and not member_rule.in_library_only %}
+        <strong>Your borrowing rule:</strong> Up to {{ member_rule.loan_days }} days, {{ member_rule.max_renewals }} renewal(s), fine ₹{{ member_rule.fine_per_day }}/day after {{ member_rule.grace_days }} grace day(s).
+    {% elif member_rule.in_library_only %}
+        <strong>In-library reading only</strong> for your membership type.
+    {% else %}
+        <strong>Not available</strong> for your membership type.
+    {% endif %}
+</div>
+{% endif %}
+
+{% if available_count == 0 and user.is_authenticated %}
+<div class="card mb-4 border-warning"><div class="card-body d-flex justify-content-between align-items-center">
+    <span>All copies are currently out.</span>
+    <form method="post" action="{% url 'reservations:place' book.pk %}" class="d-flex gap-2">
+        {% csrf_token %}
+        {% if not user.member %}
+            <input type="text" name="member_no" class="form-control form-control-sm" placeholder="Member No (MEM-0001)" required>
+        {% endif %}
+        <button class="btn btn-sm btn-warning">Place Hold</button>
+    </form>
+</div></div>
+{% endif %}
+
+<h4>Physical Copies ({{ book.copies.count }})</h4>
+<table class="table table-sm table-striped align-middle">
+    <thead><tr><th>Barcode</th><th>Shelf</th><th>Status</th><th>Condition</th><th>Notes</th><th>Action</th></tr></thead>
+    <tbody>
+        {% for copy in book.copies.all %}
+        <tr>
+            <td><code>{{ copy.barcode }}</code></td>
+            <td>{{ copy.shelf_location|default:"—" }}</td>
+            <td>
+                {% if copy.active_reading_usages %}
+                    {% with usage=copy.active_reading_usages.0 %}
+                    <span class="badge bg-warning text-dark">In Reading Room</span>
+                    <br><small class="text-muted">
+                        {% if usage.session.member %}{{ usage.session.member.full_name }}{% else %}{{ usage.session.visitor_name }} (Walk-in){% endif %}
+                    </small>
+                    {% endwith %}
+                {% else %}
+                    <span class="badge bg-{% if copy.status == 'AVAILABLE' %}success{% elif copy.status == 'ISSUED' %}primary{% else %}secondary{% endif %}">{{ copy.status }}</span>
+                {% endif %}
+            </td>
+            <td>{{ copy.condition }}</td>
+            <td>{{ copy.condition_notes|default:"—" }}</td>
+            <td>
+                {% if copy.active_reading_usages %}
+                    <span class="text-muted small">In Room</span>
+                {% elif copy.status == 'AVAILABLE' and user.is_superuser or copy.status == 'AVAILABLE' and perms.circulation.issue_book %}
+                    <a href="{% url 'circulation:issue' %}?barcode={{ copy.barcode }}" class="btn btn-sm btn-outline-primary py-0">Issue</a>
+                {% elif copy.status == 'ISSUED' and user.is_superuser or copy.status == 'ISSUED' and perms.circulation.return_book %}
+                    <a href="{% url 'circulation:return' %}?barcode={{ copy.barcode }}" class="btn btn-sm btn-outline-success py-0">Return</a>
+                {% else %}
+                    <span class="text-muted small">—</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">No copies added yet.</td></tr>{% endfor %}
+    </tbody>
+</table>
+{% endblock %}

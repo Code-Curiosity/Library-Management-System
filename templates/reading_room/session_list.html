@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Reading Room — Library Management System{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="mb-0">Reading Room</h2>
+        <small class="text-muted">Max <strong>{{ max_books }}</strong> books held simultaneously per reader (Student, Employee, Outsider, or Walk-in)</small>
+    </div>
+    <div class="d-flex gap-2 mt-2 mt-md-0">
+        <a href="{% url 'inventory:copy_list' %}?status=AVAILABLE" class="btn btn-outline-secondary">
+            <i class="bi bi-upc-scan me-1"></i>Find Available Barcodes
+        </a>
+        <a href="{% url 'reading_room:check_in' %}" class="btn btn-primary">+ Check-in Reader</a>
+    </div>
+</div>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <h4 class="mb-0">Currently Inside ({{ active_sessions.count }})</h4>
+    <form method="get" class="d-flex gap-2" style="min-width: 320px;"
+          hx-get="{% url 'reading_room:session_list' %}"
+          hx-target="#active-sessions-table"
+          hx-trigger="keyup changed delay:250ms from:#rr-search">
+        <input id="rr-search" type="text" name="q" value="{{ q }}" class="form-control form-control-sm"
+               placeholder="Search active reader by name, phone, member no, seat, or barcode...">
+        <button type="submit" class="btn btn-sm btn-outline-primary">Search</button>
+        {% if q %}<a href="{% url 'reading_room:session_list' %}" class="btn btn-sm btn-outline-secondary">Clear</a>{% endif %}
+    </form>
+</div>
+
+<div id="active-sessions-table" class="card mb-4"><div class="card-body p-0">
+    {% include "reading_room/_active_sessions_table.html" %}
+</div></div>
+
+<h4>Recent Completed Visits</h4>
+<div class="card"><div class="card-body p-0"><div class="table-responsive">
+<table class="table table-sm mb-0 align-middle">
+    <thead><tr><th>Reader</th><th>Pass</th><th>Fee</th><th>In / Out</th><th>Books Used &amp; Timestamps</th><th>Receipt</th></tr></thead>
+    <tbody>
+        {% for s in recent_sessions %}
+        <tr>
+            <td>{% if s.member %}{{ s.member.member_no }} — {{ s.member.full_name }}{% else %}{{ s.visitor_name }}{% endif %}</td>
+            <td>{{ s.pass_type }}</td>
+            <td>₹{{ s.fee_amount }}</td>
+            <td><small>{{ s.check_in|date:"d M, H:i" }} → {{ s.check_out|date:"H:i" }}</small></td>
+            <td>
+                {% for sc in s.copies_used.all %}
+                    <div class="small">
+                        <code>{{ sc.copy.barcode }}</code> ({{ sc.copy.book.title }}):
+                        Taken {{ sc.taken_at|date:"d M, H:i" }} → Returned {{ sc.returned_at|date:"H:i" }}
+                        [{{ sc.get_condition_at_take_display }} → {{ sc.get_condition_at_return_display|default:sc.get_condition_at_take_display }}]
+                    </div>
+                {% empty %}<span class="text-muted small">—</span>{% endfor %}
+            </td>
+            <td><a href="{% url 'reading_room:session_receipt' s.pk %}" class="btn btn-sm btn-outline-secondary py-0">Visit Receipt</a></td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted text-center py-3">No completed visits yet.</td></tr>{% endfor %}
+    </tbody>
+</table>
+</div></div></div>
+{% endblock %}

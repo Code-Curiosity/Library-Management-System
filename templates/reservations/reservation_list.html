@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Holds / Reservations{% endblock %}
+{% block content %}
+<h2 class="mb-3">Book Holds / Reservations</h2>
+<table class="table table-striped align-middle">
+    <thead><tr><th>Title</th><th>Member</th><th>Status</th><th>Queue Pos</th><th>Held Copy</th><th>Pickup Until</th><th>Action</th></tr></thead>
+    <tbody>
+        {% for h in holds %}
+        <tr>
+            <td>{{ h.book.title }}</td>
+            <td>{{ h.member.member_no }} — {{ h.member.full_name }}</td>
+            <td><span class="badge bg-{% if h.status == 'READY' %}success{% elif h.status == 'WAITING' %}warning text-dark{% else %}secondary{% endif %}">{{ h.status }}</span></td>
+            <td>{{ h.queue_pos|default:"—" }}</td>
+            <td>{{ h.copy.barcode|default:"—" }}</td>
+            <td>{{ h.ready_until|default:"—" }}</td>
+            <td>
+                {% if h.status == 'WAITING' or h.status == 'READY' %}
+                <form method="post" action="{% url 'reservations:cancel' h.pk %}">{% csrf_token %}
+                    <button class="btn btn-sm btn-outline-danger">Cancel</button>
+                </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}<tr><td colspan="7" class="text-muted text-center">No reservations yet.</td></tr>{% endfor %}
+    </tbody>
+</table>
+{% endblock %}

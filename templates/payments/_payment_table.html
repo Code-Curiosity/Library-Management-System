@@ -1,0 +1,48 @@
+<div class="table-responsive">
+<table class="table table-sm table-hover align-middle mb-0">
+    <thead>
+        <tr>
+            <th>Date &amp; Time</th>
+            <th>Receipt</th>
+            <th>Member</th>
+            <th>Purpose</th>
+            <th>Mode</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for p in rows %}
+        <tr>
+            <td>
+                <small>{{ p.paid_at|default:p.created_at|date:"d M Y, H:i" }}</small>
+                {% if is_today %}<span class="badge bg-success ms-1">Today</span>{% endif %}
+            </td>
+            <td><code>{{ p.receipt_no|default:"—" }}</code></td>
+            <td>{{ p.member.member_no|default:"Walk-in" }}</td>
+            <td>{{ p.get_purpose_display }}</td>
+            <td>{{ p.get_mode_display }}{% if p.reference %} ({{ p.reference }}){% endif %}</td>
+            <td><strong>₹{{ p.amount }}</strong></td>
+            <td>
+                <span class="badge bg-{% if p.status == 'SUCCESS' %}success{% elif p.status == 'PENDING' %}warning text-dark{% else %}danger{% endif %}">
+                    {{ p.status }}
+                </span>
+            </td>
+            <td class="d-flex gap-1">
+                {% if p.status == 'SUCCESS' %}
+                    <a href="{% url 'payments:receipt' p.pk %}" class="btn btn-sm btn-outline-secondary">Receipt</a>
+                {% elif p.mode == 'MANUAL_UPI_REF' and p.status == 'PENDING' %}
+                    <form method="post" action="{% url 'payments:manual_upi_verify' p.pk %}">{% csrf_token %}
+                        <button name="decision" value="approve" class="btn btn-sm btn-success">Approve</button>
+                        <button name="decision" value="reject" class="btn btn-sm btn-outline-danger">Reject</button>
+                    </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-muted text-center py-3">{{ empty_msg }}</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>

@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Return Book — Circulation Desk{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-body p-4">
+                <h3 class="mb-0"><i class="bi bi-box-arrow-in-down-left text-success me-2"></i>Return Book</h3>
+                <p class="text-muted small mb-3">Scan the book copy barcode, or pick an issued copy from the right.</p>
+
+                <form method="post">
+                    {% csrf_token %}
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                    {% endif %}
+
+                    <div class="mb-3">
+                        <label class="form-label fw-medium" for="{{ form.barcode.id_for_label }}">{{ form.barcode.label }}</label>
+                        {{ form.barcode }}
+                        {{ form.barcode.errors }}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small text-muted" for="{{ form.return_notes.id_for_label }}">Return notes (optional)</label>
+                        {{ form.return_notes }}
+                    </div>
+
+                    <div class="form-check form-switch mb-3">
+                        {{ form.is_worse }}
+                        <label class="form-check-label fw-medium" for="{{ form.is_worse.id_for_label }}">
+                            Book came back damaged / worse than at issue
+                        </label>
+                    </div>
+
+                    <!-- Hidden unless damage toggle is checked -->
+                    <div id="damage-fields" class="border rounded p-3 mb-3 bg-light d-none">
+                        <h6 class="text-danger mb-3"><i class="bi bi-exclamation-triangle me-1"></i> Damage Details</h6>
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-6">
+                                <label class="form-label small">New Condition</label>
+                                {{ form.new_condition }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small">Severity</label>
+                                {{ form.damage_severity }}
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small">Charge Amount (₹)</label>
+                            {{ form.damage_charge }}
+                        </div>
+                        <div>
+                            <label class="form-label small">Description (required if damaged)</label>
+                            {{ form.damage_description }}
+                        </div>
+                    </div>
+
+                    <button class="btn btn-success w-100 btn-lg">Process Return</button>
+                </form>
+
+                {% if result %}
+                <div class="alert alert-info mt-4 mb-0">
+                    <h6 class="alert-heading fw-bold">Return Processed (<code>{{ result.loan.copy.barcode }}</code>)</h6>
+                    <div>Days late: <strong>{{ result.days_late }}</strong></div>
+                    {% if result.overdue_fine %}
+                        <div class="mt-2">
+                            Overdue fine: <strong class="text-danger">₹{{ result.overdue_fine.amount }}</strong>
+                            <a href="{% url 'payments:desk_collect' result.overdue_fine.pk %}" class="btn btn-sm btn-success ms-2">Collect Fine Now</a>
+                        </div>
+                    {% else %}
+                        <div>No overdue fine.</div>
+                    {% endif %}
+                    {% if result.held_for_next %}
+                        <div class="mt-2 text-warning fw-bold">
+                            <i class="bi bi-bookmark-check me-1"></i> Held (RESERVED) for the next member in the queue!
+                        </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span class="fw-semibold"><i class="bi bi-upc-scan me-1 text-primary"></i>Currently Issued Barcodes</span>
+                <a href="{% url 'inventory:copy_list' %}?status=ISSUED" class="small text-decoration-none">Full Search</a>
+            </div>
+            <div class="card-body pb-2">
+                <input type="text"
+                       name="q"
+                       class="form-control form-control-sm mb-2"
+                       placeholder="Search issued copy by title or barcode..."
+                       hx-get="{% url 'inventory:copy_picker' %}?status=ISSUED&target={{ form.barcode.id_for_label }}"
+                       hx-trigger="load, keyup changed delay:250ms"
+                       hx-target="#return-copy-picker">
+            </div>
+            <div id="return-copy-picker" style="max-height: 360px; overflow-y: auto;"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const damageToggle = document.getElementById("{{ form.is_worse.id_for_label }}");
+    const damageBox = document.getElementById("damage-fields");
+    function syncDamageBox() {
+        damageBox.classList.toggle("d-none", !damageToggle.checked);
+    }
+    damageToggle.addEventListener("change", syncDamageBox);
+    syncDamageBox();
+</script>
+{% endblock %}

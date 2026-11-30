@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}Reading Room Check-in{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-7 col-lg-6">
+        <div class="card">
+            <div class="card-body p-4">
+                <h3 class="mb-1"><i class="bi bi-door-open me-2 text-primary"></i>Reading Room Check-in</h3>
+                <p class="text-muted small mb-3">Registered Members enter free; Walk-in Day Readers pay the Day Pass fee.</p>
+
+                <form method="post">
+                    {% csrf_token %}
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                    {% endif %}
+
+                    <div class="mb-3">
+                        <label class="form-label fw-medium" for="{{ form.member_no.id_for_label }}">{{ form.member_no.label }}</label>
+                        {{ form.member_no }}
+                        {{ form.member_no.errors }}
+                    </div>
+
+                    <div id="walkin-fields">
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-medium">{{ form.visitor_name.label }}</label>
+                                {{ form.visitor_name }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-medium">{{ form.visitor_phone.label }}</label>
+                                {{ form.visitor_phone }}
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">{{ form.visitor_id_type.label }}</label>
+                                {{ form.visitor_id_type }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">{{ form.visitor_id_number.label }}</label>
+                                {{ form.visitor_id_number }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-medium" for="{{ form.seat_no.id_for_label }}">{{ form.seat_no.label }}</label>
+                        <input type="text"
+                               name="seat_no"
+                               id="{{ form.seat_no.id_for_label }}"
+                               value="{{ form.seat_no.value|default:'' }}"
+                               maxlength="10"
+                               class="form-control"
+                               placeholder="e.g. A-12"
+                               hx-get="{% url 'reading_room:check_seat' %}"
+                               hx-trigger="keyup changed delay:200ms"
+                               hx-target="#seat-status-box">
+                        {{ form.seat_no.errors }}
+
+                        {% if seat_suggestions %}
+                        <div class="alert alert-warning py-2 mt-2 mb-0 small">
+                            <div>Seat <strong>{{ occupied_seat }}</strong> is occupied by <strong>{{ occupied_by }}</strong>. Pick a nearby free seat:</div>
+                            <div class="mt-2 d-flex gap-2">
+                                {% for s in seat_suggestions %}
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-success py-0"
+                                        onclick="const el=document.getElementById('{{ form.seat_no.id_for_label }}'); el.value='{{ s }}'; el.dispatchEvent(new Event('keyup'));">
+                                    Pick {{ s }}
+                                </button>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <div id="seat-status-box"></div>
+
+                        {% if occupied_seats %}
+                        <div class="small text-muted mt-1">
+                            Currently occupied seats:
+                            {% for s in occupied_seats %}<span class="badge bg-light text-dark border">{{ s }}</span> {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Member Free Banner -->
+                    <div id="member-free-box" class="alert alert-info py-2 d-none">
+                        <strong>Registered Member:</strong> Free Reading Room entry (<strong>₹0.00</strong>).
+                    </div>
+
+                    <!-- Walk-in Payment Confirmation Box -->
+                    <div id="walkin-payment-box" class="card border-success bg-light mb-3">
+                        <div class="card-body">
+                            <h6 class="text-success mb-2"><i class="bi bi-cash-coin me-1"></i>Walk-in Day Pass Fee</h6>
+                            <div class="fs-5 mb-2">Total to Collect Now: <strong>₹{{ day_fee }}</strong></div>
+                            <div class="mb-2">
+                                <label class="form-label fw-medium mb-1">Payment Mode</label>
+                                {{ form.payment_mode }}
+                            </div>
+                            <div class="form-check">
+                                {{ form.confirm_payment }}
+                                <label class="form-check-label fw-semibold" for="{{ form.confirm_payment.id_for_label }}">
+                                    Confirm ₹{{ day_fee }} collected from walk-in visitor
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button class="btn btn-primary w-100 btn-lg">Check In</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const memberInput = document.getElementById("{{ form.member_no.id_for_label }}");
+    const walkinFields = document.getElementById("walkin-fields");
+    const walkinPayBox = document.getElementById("walkin-payment-box");
+    const memberFreeBox = document.getElementById("member-free-box");
+
+    function syncCheckInUI() {
+        const isMember = memberInput.value.trim().length > 0;
+        walkinFields.classList.toggle("d-none", isMember);
+        walkinPayBox.classList.toggle("d-none", isMember);
+        memberFreeBox.classList.toggle("d-none", !isMember);
+    }
+    memberInput.addEventListener("input", syncCheckInUI);
+    syncCheckInUI();
+</script>
+{% endblock %}

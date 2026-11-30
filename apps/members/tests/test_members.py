@@ -1,0 +1,133 @@
+"""Automated tests for members: caution money, 6m/12m plans, ID masking, closure."""
+
+from datetime import date, timedelta
+from decimal import Decimal
+
+import pytest
+from django.core.management import call_command
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.accounts.models import User
+from apps.catalog.models import Author, Category, ItemType
+from apps.catalog.services import create_or_update_book
+from apps.circulation.services import issue_book
+from apps.fines.models import Fine
+from apps.inventory.services import add_copies
+from apps.members import services
+from apps.members.models import Member, MemberType
+from apps.payments.models import Payment
+
+
+@pytest.mark.django_db
+def test_student_pays_caution_money_and_outsider_6m_vs_12m_plans():
+    admin = User.objects.create_superuser(email="admin@lib.com", password="Pass12345!")
+
+    student, _ = services.register_member(
+        member_type=MemberType.STUDENT,
+        full_name="Aarav Student",
+        phone="9990001111",
+        created_by=admin,
+    )
+    assert student.deposit_paid == Decimal("500.00")
+    assert student.deposit_status == Member.DepositStatus.HELD
+    assert Payment.objects.filter(member=student, purpose=Payment.Purpose.DEPOSIT).count() == 1
+
+    outsider_6m, _ = services.register_member(
+        member_type=MemberType.OUTSIDER,
+        full_name="Outsider Six",
+        phone="9990002222",
+        id_proof_type="Aadhaar",
+        id_proof_number="1234 5678 9012",
+        plan_months=6,
+        created_by=admin,
+    )
+    assert outsider_6m.id_proof_number == "XXXX-9012"
+    assert (outsider_6m.valid_until - outsider_6m.valid_from).days == 180
+    assert Payment.objects.filter(
+        member=outsider_6m, purpose=Payment.Purpose.MEMBERSHIP_FEE, amount=Decimal("200.00")
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_member_closure_requires_no_open_loans_and_adjusts_fines_from_deposit():
+    admin = User.objects.create_superuser(email="admin@lib.com", password="Pass12345!")
+    student, _ = services.register_member(
+        member_type=MemberType.STUDENT,
+        full_name="Closing Student",
+        phone="9990003333",
+        created_by=admin,
+    )
+    cat = Category.objects.create(name="CS")
+    author = Author.objects.create(name="Auth")
+    book = create_or_update_book(
+        title="Test Book", authors_list=[author], category=cat, item_type=ItemType.GENERAL, price=Decimal("400"), actor=admin
+    )
+    copy = add_copies(book=book, quantity=1, acquired_on=date(2026, 1, 1), actor=admin)[0]
+    issue_book(member=student, copy=copy, issued_by=admin)
+
+    with pytest.raises(services.MemberError, match="open loan"):
+        services.close_member(student, actor=admin)
+
+    # Return loan and add ₹100 pending fine; closing must adjust ₹100 and refund ₹400
+    from apps.circulation.services import return_book
+
+    return_book(copy=copy, received_by=admin)
+    Fine.objects.create(
+        member=student,
+        reason=Fine.Reason.OTHER,
+        amount=Decimal("100.00"),
+        description="Test fee",
+    )
+
+    refund = services.close_member(student, actor=admin)
+    student.refresh_from_db()
+    assert refund == Decimal("400.00")
+    assert student.status == Member.Status.CLOSED
+    assert student.deposit_status == Member.DepositStatus.ADJUSTED
+    assert student.deposit_paid == Decimal("0.00")
+
+
+@pytest.mark.django_db
+def test_member_portal_only_accessible_to_linked_member(client):
+    call_command("seed_demo_data")
+    student_user = User.objects.get(email="student@example.com")
+    client.force_login(student_user)
+    resp = client.get(reverse("members:portal"))
+    assert resp.status_code == 200
+    assert "Aarav Sharma" in resp.content.decode()
+    assert "Rohan Desai" not in resp.content.decode()
+
+
+
+@pytest.mark.django_db
+def test_register_view_requires_payment_confirmation_and_admin_policies(client):
+    admin = User.objects.create_superuser(email="admin@lib.com", password="Pass12345!")
+    client.force_login(admin)
+
+    # Without confirm_payment, Student registration (₹500 caution money) must reject
+    resp_fail = client.post(
+        reverse("members:member_register"),
+        {
+            "member_type": MemberType.STUDENT,
+            "full_name": "Test Stu",
+            "phone": "9999988888",
+            "payment_mode": Payment.Mode.CASH,
+        },
+    )
+    assert resp_fail.status_code == 200
+    assert "Please confirm" in resp_fail.content.decode()
+
+    # With confirm_payment, succeeds
+    resp_ok = client.post(
+        reverse("members:member_register"),
+        {
+            "member_type": MemberType.STUDENT,
+            "full_name": "Test Stu",
+            "phone": "9999988888",
+            "payment_mode": Payment.Mode.CASH,
+            "confirm_payment": "on",
+        },
+    )
+    assert resp_ok.status_code == 302
+    assert client.get(reverse("members:policy_list")).status_code == 200

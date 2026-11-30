@@ -1,1 +1,4 @@
-from django.contrib import admin  # noqa: F401
+from django.contrib import admin
+from .models import Reservation
+
+admin.site.register(Reservation)

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Fines — Library Management System{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Fines ({{ status_filter }})</h2>
+    <div class="btn-group">
+        <a href="?status=PENDING" class="btn btn-outline-primary {% if status_filter == 'PENDING' %}active{% endif %}">Pending</a>
+        <a href="?status=PAID" class="btn btn-outline-primary {% if status_filter == 'PAID' %}active{% endif %}">Paid</a>
+        <a href="?status=WAIVED" class="btn btn-outline-primary {% if status_filter == 'WAIVED' %}active{% endif %}">Waived</a>
+    </div>
+</div>
+<table class="table table-striped align-middle">
+    <thead><tr><th>Member</th><th>Reason</th><th>Description</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+        {% for f in fines %}
+        <tr>
+            <td>{{ f.member.member_no }} — {{ f.member.full_name }}</td>
+            <td>{{ f.reason }}</td>
+            <td>{{ f.description }}</td>
+            <td><strong>₹{{ f.amount }}</strong></td>
+            <td>{{ f.status }}</td>
+            <td class="d-flex gap-1">
+                {% if f.status == 'PENDING' %}
+                    <a href="{% url 'payments:desk_collect' f.pk %}" class="btn btn-sm btn-success">Collect</a>
+                    <a href="{% url 'fines:fine_waive' f.pk %}" class="btn btn-sm btn-outline-warning">Waive</a>
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted text-center">No fines found.</td></tr>{% endfor %}
+    </tbody>
+</table>
+{% endblock %}

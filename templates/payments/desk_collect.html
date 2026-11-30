@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Collect Payment — Fine #{{ fine.pk }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-md-5"><div class="card"><div class="card-body p-4">
+    <h3>Collect Fine #{{ fine.pk }}</h3>
+    <p>Member: <strong>{{ fine.member.full_name }}</strong> ({{ fine.member.member_no }})<br>
+    Amount Due: <strong class="fs-4">₹{{ fine.amount }}</strong></p>
+    <form method="post">{% csrf_token %}{{ form.as_p }}
+        <button class="btn btn-success w-100">Collect &amp; Print Receipt</button>
+    </form>
+</div></div></div></div>
+{% endblock %}

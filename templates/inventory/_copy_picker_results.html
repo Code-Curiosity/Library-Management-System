@@ -1,0 +1,37 @@
+<div class="list-group list-group-flush">
+    {% for copy in copies %}
+    <div class="list-group-item d-flex justify-content-between align-items-center py-2">
+        <div class="me-2">
+            <code>{{ copy.barcode }}</code>
+            {% if copy.active_reading_usages %}
+                <span class="badge bg-warning text-dark ms-1">In Reading Room</span>
+            {% else %}
+                <span class="badge bg-{% if copy.status == 'AVAILABLE' %}success{% elif copy.status == 'ISSUED' %}primary{% else %}secondary{% endif %} ms-1">{{ copy.status }}</span>
+            {% endif %}
+            <span class="badge bg-light text-dark border ms-1">{{ copy.book.get_item_type_display }}</span>
+            <div class="small fw-medium">{{ copy.book.title }}</div>
+            {% if copy.active_loans %}
+                <div class="small text-muted">Issued to {{ copy.active_loans.0.member.member_no }} ({{ copy.active_loans.0.member.full_name }})</div>
+            {% elif copy.active_reading_usages %}
+                {% with usage=copy.active_reading_usages.0 %}
+                <div class="small text-muted">
+                    In Reading Room:
+                    {% if usage.session.member %}{{ usage.session.member.full_name }}{% else %}{{ usage.session.visitor_name }} (Walk-in){% endif %}
+                </div>
+                {% endwith %}
+            {% endif %}
+        </div>
+        {% if copy.active_reading_usages %}
+            <button type="button" class="btn btn-sm btn-outline-secondary flex-shrink-0" disabled>In Use</button>
+        {% else %}
+            <button type="button"
+                    class="btn btn-sm btn-outline-primary flex-shrink-0"
+                    onclick="const el = document.getElementById('{{ target_input }}'); if (el) { el.value = '{{ copy.barcode }}'; el.focus(); }">
+                Use
+            </button>
+        {% endif %}
+    </div>
+    {% empty %}
+    <div class="list-group-item text-muted small text-center py-3">No matching copies found.</div>
+    {% endfor %}
+</div>

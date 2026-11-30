@@ -1,0 +1,34 @@
+<table class="table table-striped align-middle">
+    <thead>
+        <tr>
+            <th>Title</th>
+            <th>Authors</th>
+            <th>Category</th>
+            <th>Item Type</th>
+            <th>Available / Total</th>
+            <th>Price</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for book in books %}
+        <tr>
+            <td><strong>{{ book.title }}</strong>{% if book.isbn %}<br><small class="text-muted">ISBN: {{ book.isbn }}</small>{% endif %}</td>
+            <td>{% for a in book.authors.all %}{{ a.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+            <td>{{ book.category.name }}</td>
+            <td><span class="badge bg-secondary">{{ book.get_item_type_display }}</span></td>
+            <td>
+                {% if book.available_copies > 0 %}
+                    <span class="badge bg-success">{{ book.available_copies }} / {{ book.total_copies }} Available</span>
+                {% else %}
+                    <span class="badge bg-warning text-dark">0 / {{ book.total_copies }} Available</span>
+                {% endif %}
+            </td>
+            <td>₹{{ book.price }}</td>
+            <td><a href="{% url 'catalog:book_detail' book.pk %}" class="btn btn-sm btn-outline-primary">Details</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-muted text-center">No matching books found.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>

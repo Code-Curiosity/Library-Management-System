@@ -1,0 +1,68 @@
+<div class="table-responsive">
+<table class="table table-striped align-middle mb-0">
+    <thead>
+        <tr>
+            <th>Reader</th>
+            <th>Pass</th>
+            <th>Seat</th>
+            <th>Checked In</th>
+            <th>Books Taken &amp; Timestamps (Max {{ max_books }} active)</th>
+            <th>Check Out</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for s in active_sessions %}
+        <tr>
+            <td>{% if s.member %}{{ s.member.member_no }} — {{ s.member.full_name }}<br><small class="text-muted">{{ s.member.phone }}</small>{% else %}{{ s.visitor_name }}<br><small class="text-muted">{{ s.visitor_phone }}</small>{% endif %}</td>
+            <td>
+                {{ s.get_pass_type_display }} (₹{{ s.fee_amount }})
+                {% if s.payment %}
+                    <a href="{% url 'payments:receipt' s.payment.pk %}" class="btn btn-sm btn-outline-secondary py-0 ms-1">Receipt</a>
+                {% endif %}
+            </td>
+            <td>{{ s.seat_no|default:"—" }}</td>
+            <td>{{ s.check_in|date:"d M, H:i" }}</td>
+            <td>
+                {% for sc in s.copies_used.all %}
+                    <div class="mb-2 border-bottom pb-1">
+                        <code>{{ sc.copy.barcode }}</code> — {{ sc.copy.book.title }}
+                        <span class="badge bg-light text-dark border ms-1">Given: {{ sc.get_condition_at_take_display }}</span>
+                        <br>
+                        <small class="text-muted">Taken: <strong>{{ sc.taken_at|date:"d M Y, H:i:s" }}</strong></small>
+                        {% if not sc.returned_at %}
+                            <form method="post" action="{% url 'reading_room:return_copy' sc.pk %}" class="d-flex flex-wrap gap-1 align-items-center mt-1">
+                                {% csrf_token %}
+                                <select name="condition_at_return" class="form-select form-select-sm" style="width: auto;">
+                                    {% for val, label in conditions %}
+                                        <option value="{{ val }}" {% if val == sc.condition_at_take %}selected{% endif %}>Return: {{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                                <input type="text" name="return_notes" class="form-control form-control-sm" style="width: 140px;" placeholder="Notes (optional)">
+                                <button class="btn btn-outline-success btn-sm">Return Book</button>
+                            </form>
+                        {% else %}
+                            <small class="text-success ms-2">
+                                Returned: <strong>{{ sc.returned_at|date:"d M Y, H:i:s" }}</strong>
+                                ({{ sc.get_condition_at_return_display }})
+                            </small>
+                        {% endif %}
+                    </div>
+                {% empty %}
+                    <div class="text-muted small mb-1">No books taken yet.</div>
+                {% endfor %}
+                <form method="post" action="{% url 'reading_room:add_copy' s.pk %}" class="d-flex gap-1 mt-2">
+                    {% csrf_token %}
+                    <input type="text" name="barcode" class="form-control form-control-sm" placeholder="Scan barcode (max {{ max_books }} active)">
+                    <button class="btn btn-sm btn-outline-primary">Take</button>
+                </form>
+            </td>
+            <td>
+                <form method="post" action="{% url 'reading_room:check_out' s.pk %}">{% csrf_token %}
+                    <button class="btn btn-sm btn-outline-danger">Check Out</button>
+                </form>
+            </td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted text-center py-3">No matching active readers inside right now.</td></tr>{% endfor %}
+    </tbody>
+</table>
+</div>

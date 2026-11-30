@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}Register Member — Library Management System{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-body p-4">
+                <h3 class="mb-1">Register Member</h3>
+                <p class="text-muted small mb-3">Fill in member details. Deposit &amp; plan rules adjust automatically by type.</p>
+
+                <div id="policy-hint" class="alert alert-info py-2 small mb-4"></div>
+
+                <form method="post">
+                    {% csrf_token %}
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                    {% endif %}
+
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-medium">Member Type</label>
+                            {{ form.member_type }}
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label fw-medium">Full Name</label>
+                            {{ form.full_name }}
+                            {{ form.full_name.errors }}
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium">Phone</label>
+                            {{ form.phone }}
+                            {{ form.phone.errors }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium">Email (optional unless portal login)</label>
+                            {{ form.email }}
+                            {{ form.email.errors }}
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium">{{ form.external_id.label }}</label>
+                            {{ form.external_id }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium">Department / Course</label>
+                            {{ form.department }}
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium">{{ form.id_proof_type.label }}</label>
+                            {{ form.id_proof_type }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium">{{ form.id_proof_number.label }}</label>
+                            {{ form.id_proof_number }}
+                        </div>
+
+                        <div class="col-md-6" id="plan-group">
+                            <label class="form-label fw-medium">{{ form.plan_months.label }}</label>
+                            {{ form.plan_months }}
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label">Address (optional)</label>
+                            {{ form.address }}
+                        </div>
+
+                        <!-- Portal Login Options -->
+                        <div class="col-12 border-top pt-3">
+                            <div class="form-check mb-2">
+                                {{ form.create_portal_account }}
+                                <label class="form-check-label fw-medium" for="{{ form.create_portal_account.id_for_label }}">
+                                    {{ form.create_portal_account.label }}
+                                </label>
+                            </div>
+                            <div id="invite-box" class="ms-4 d-none">
+                                <div class="form-check">
+                                    {{ form.send_invite }}
+                                    <label class="form-check-label small" for="{{ form.send_invite.id_for_label }}">
+                                        {{ form.send_invite.label }}
+                                    </label>
+                                </div>
+                                <div id="invite-hint" class="small text-muted mt-1"></div>
+                            </div>
+                        </div>
+
+                        <!-- Desk Payment Collection Box -->
+                        <div class="col-12" id="payment-box">
+                            <div class="card border-success bg-light">
+                                <div class="card-body">
+                                    <h5 class="card-title text-success mb-2">
+                                        <i class="bi bi-cash-coin me-1"></i>Amount to Collect at Desk Now
+                                    </h5>
+                                    <div id="payment-breakdown" class="mb-3"></div>
+                                    <div class="row g-3 align-items-center">
+                                        <div class="col-md-5">
+                                            <label class="form-label fw-medium mb-1">Payment Mode</label>
+                                            {{ form.payment_mode }}
+                                        </div>
+                                        <div class="col-md-7 pt-md-4">
+                                            <div class="form-check">
+                                                {{ form.confirm_payment }}
+                                                <label class="form-check-label fw-semibold" for="{{ form.confirm_payment.id_for_label }}">
+                                                    {{ form.confirm_payment.label }}
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary px-4">Register Member</button>
+                        <a href="{% url 'members:member_list' %}" class="btn btn-outline-secondary">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{{ policies_data|json_script:"policies-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const policies = JSON.parse(document.getElementById("policies-data").textContent);
+    const typeSelect = document.getElementById("{{ form.member_type.id_for_label }}");
+    const planSelect = document.getElementById("{{ form.plan_months.id_for_label }}");
+    const planGroup = document.getElementById("plan-group");
+    const paymentBox = document.getElementById("payment-box");
+    const paymentBreakdown = document.getElementById("payment-breakdown");
+    const policyHint = document.getElementById("policy-hint");
+
+    function updateFormUI() {
+        const val = typeSelect.value;
+        const p = policies[val] || { deposit: 0, fee_12m: 0, fee_6m: 0, max_books: 0 };
+        const isOutsider = val === "OUTSIDER";
+        const fee = isOutsider ? (planSelect.value === "6" ? p.fee_6m : p.fee_12m) : 0;
+        const total = p.deposit + fee;
+
+        planGroup.classList.toggle("d-none", !isOutsider);
+        paymentBox.classList.toggle("d-none", total <= 0);
+
+        if (val === "STUDENT") {
+            policyHint.innerHTML = `<strong>Student:</strong> ₹0 membership fee + <strong>₹${p.deposit} refundable caution money</strong>. Max ${p.max_books} books total.`;
+        } else if (val === "EMPLOYEE") {
+            policyHint.innerHTML = `<strong>Employee:</strong> ₹0 fee, ₹0 deposit, no expiry. Max ${p.max_books} books total (including Librarian-approved overnight Reference).`;
+        } else {
+            policyHint.innerHTML = `<strong>Outsider Member:</strong> Mandatory government ID proof + <strong>6-month (₹${p.fee_6m}) or 12-month (₹${p.fee_12m}) plan</strong> + <strong>₹${p.deposit} refundable deposit</strong>. General books only (max ${p.max_books}).`;
+        }
+
+        if (total > 0) {
+            let lines = [];
+            if (p.deposit > 0) lines.push(`Refundable Caution / Security Deposit: <strong>₹${p.deposit.toFixed(2)}</strong>`);
+            if (fee > 0) lines.push(`Membership Fee (${planSelect.value} months): <strong>₹${fee.toFixed(2)}</strong>`);
+            lines.push(`<span class="fs-5 text-dark">Total to Collect Now: <strong>₹${total.toFixed(2)}</strong></span>`);
+            paymentBreakdown.innerHTML = lines.join("<br>");
+        }
+    }
+    typeSelect.addEventListener("change", updateFormUI);
+    planSelect.addEventListener("change", updateFormUI);
+    updateFormUI();
+
+    const portalCheck = document.getElementById("{{ form.create_portal_account.id_for_label }}");
+    const inviteBox = document.getElementById("invite-box");
+    const inviteCheck = document.getElementById("{{ form.send_invite.id_for_label }}");
+    const inviteHint = document.getElementById("invite-hint");
+
+    function updatePortalUI() {
+        inviteBox.classList.toggle("d-none", !portalCheck.checked);
+        if (inviteCheck.checked) {
+            inviteHint.textContent = "A one-time expiring set-password link will be emailed to the member when you click Register Member.";
+        } else {
+            inviteHint.textContent = "No email will be sent. After you click Register Member, the system will auto-generate a 12-character temporary password and show it once on the next screen.";
+        }
+    }
+    portalCheck.addEventListener("change", updatePortalUI);
+    inviteCheck.addEventListener("change", updatePortalUI);
+    updatePortalUI();
+</script>
+{% endblock %}

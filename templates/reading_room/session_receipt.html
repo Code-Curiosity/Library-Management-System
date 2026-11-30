@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Reading Room Visit Receipt #{{ session.pk }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        {% if auto_redirect %}
+        <div id="redirect-banner" class="alert alert-info d-flex flex-wrap justify-content-between align-items-center mb-3 d-print-none">
+            <span>
+                <i class="bi bi-clock me-1"></i>
+                Returning to <strong>Active Reading Room Users</strong> in <strong id="countdown">10</strong>s...
+            </span>
+            <div class="d-flex gap-2 mt-2 mt-sm-0">
+                <button type="button" id="pause-btn" class="btn btn-sm btn-outline-secondary">Stay Here</button>
+                <a href="{% url 'reading_room:session_list' %}" class="btn btn-sm btn-primary">
+                    Skip <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+        </div>
+        {% endif %}
+        <div class="card border-dark shadow-sm">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                        <h4 class="mb-0">{{ library_name }}</h4>
+                        <div class="text-muted small">{{ library_contact }}</div>
+                        <div class="fw-semibold text-primary mt-1">Reading Room Visit &amp; Check-Out Receipt</div>
+                    </div>
+                    <div class="text-end">
+                        <div><strong>Session #{{ session.pk }}</strong></div>
+                        <span class="badge bg-{% if session.check_out %}success{% else %}warning text-dark{% endif %}">
+                            {% if session.check_out %}Checked Out{% else %}Active Visit{% endif %}
+                        </span>
+                    </div>
+                </div>
+
+                <hr>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <h6 class="text-muted text-uppercase small mb-1">Visitor / Member Details</h6>
+                        {% if session.member %}
+                            <div><strong>{{ session.member.full_name }}</strong> (<code>{{ session.member.member_no }}</code>)</div>
+                            <div class="small text-muted">Type: {{ session.member.get_member_type_display }} | Phone: {{ session.member.phone }}</div>
+                        {% else %}
+                            <div><strong>{{ session.visitor_name }}</strong> (Walk-in Visitor)</div>
+                            <div class="small text-muted">Phone: {{ session.visitor_phone }}</div>
+                            {% if session.visitor_id_type %}
+                                <div class="small text-muted">ID Proof: {{ session.visitor_id_type }} {{ session.visitor_id_number }}</div>
+                            {% endif %}
+                        {% endif %}
+                        <div class="small text-muted">Seat No: {{ session.seat_no|default:"—" }}</div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <h6 class="text-muted text-uppercase small mb-1">Visit Timing &amp; Payment</h6>
+                        <div><strong>Check-In:</strong> {{ session.check_in|date:"d M Y, H:i:s" }}</div>
+                        <div><strong>Check-Out:</strong> {% if session.check_out %}{{ session.check_out|date:"d M Y, H:i:s" }}{% else %}Still inside{% endif %}</div>
+                        {% if duration_minutes %}
+                            <div><strong>Duration:</strong> {{ duration_minutes }} minute(s)</div>
+                        {% endif %}
+                        <div class="mt-1">
+                            <strong>Pass Type:</strong> {{ session.get_pass_type_display }} |
+                            <strong>Amount Paid:</strong> <span class="fs-6 fw-bold text-success">₹{{ session.fee_amount }}</span>
+                        </div>
+                        {% if session.payment %}
+                            <div class="small text-muted">
+                                Mode: {{ session.payment.get_mode_display }} |
+                                Payment Receipt: <code>{{ session.payment.receipt_no }}</code>
+                            </div>
+                        {% endif %}
+                        <div class="small text-muted">Staff: {{ session.checked_in_by.email }}</div>
+                    </div>
+                </div>
+
+                <h6 class="text-muted text-uppercase small mt-3 mb-2">Books Taken &amp; Returned During Visit</h6>
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered align-middle mb-3">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Barcode</th>
+                                <th>Book Title</th>
+                                <th>Taken At</th>
+                                <th>Returned At</th>
+                                <th>Condition (Given → Returned)</th>
+                                <th>Notes</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for sc in session.copies_used.all %}
+                            <tr>
+                                <td><code>{{ sc.copy.barcode }}</code></td>
+                                <td>{{ sc.copy.book.title }}</td>
+                                <td><small>{{ sc.taken_at|date:"d M Y, H:i:s" }}</small></td>
+                                <td>
+                                    {% if sc.returned_at %}
+                                        <small>{{ sc.returned_at|date:"d M Y, H:i:s" }}</small>
+                                    {% else %}
+                                        <span class="badge bg-warning text-dark">Not Returned</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="badge bg-secondary">{{ sc.get_condition_at_take_display }}</span>
+                                    →
+                                    {% if sc.condition_at_return %}
+                                        <span class="badge bg-{% if sc.condition_at_return == sc.condition_at_take %}success{% else %}danger{% endif %}">
+                                            {{ sc.get_condition_at_return_display }}
+                                        </span>
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+                                <td><small class="text-muted">{{ sc.return_notes|default:"—" }}</small></td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="6" class="text-muted text-center py-2">No books were issued during this reading-room visit.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="d-flex gap-2 d-print-none">
+                    <button id="print-btn" onclick="window.print()" class="btn btn-primary">
+                        <i class="bi bi-printer me-1"></i>Print Visit Receipt
+                    </button>
+                    <a href="{% url 'reading_room:session_list' %}" class="btn btn-outline-secondary">Active Readers in Room</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if auto_redirect %}
+<script>
+    let seconds = 10;
+    let paused = false;
+    const countEl = document.getElementById("countdown");
+    const bannerEl = document.getElementById("redirect-banner");
+    const pauseBtn = document.getElementById("pause-btn");
+    const printBtn = document.getElementById("print-btn");
+    const targetUrl = "{% url 'reading_room:session_list' %}";
+
+    function stopRedirect(msg) {
+        paused = true;
+        bannerEl.innerHTML = `<span>${msg}</span><a href="${targetUrl}" class="btn btn-sm btn-primary">Go to Active Users</a>`;
+    }
+
+    pauseBtn.addEventListener("click", () => stopRedirect("Auto-redirect paused."));
+    printBtn.addEventListener("click", () => stopRedirect("Paused while printing."));
+
+    const timer = setInterval(() => {
+        if (paused) { clearInterval(timer); return; }
+        seconds -= 1;
+        if (seconds <= 0) {
+            clearInterval(timer);
+            window.location.href = targetUrl;
+        } else {
+            countEl.textContent = seconds;
+        }
+    }, 1000);
+</script>
+{% endif %}
+{% endblock %}

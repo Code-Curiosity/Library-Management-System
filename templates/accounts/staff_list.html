@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Staff Accounts — Library Management System{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Staff Accounts</h2>
+    <div>
+        <a href="{% url 'accounts:role_list' %}" class="btn btn-outline-secondary me-2">Roles</a>
+        <a href="{% url 'accounts:staff_create' %}" class="btn btn-primary">+ New Staff</a>
+    </div>
+</div>
+
+<table class="table table-striped align-middle">
+    <thead>
+        <tr>
+            <th>Code</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Designation</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for staff in staff_list %}
+        <tr>
+            <td>{{ staff.employee_code }}</td>
+            <td>{{ staff.user.get_full_name }}</td>
+            <td>{{ staff.user.email }}</td>
+            <td>{{ staff.designation }}</td>
+            <td>{{ staff.user.groups.first.name|default:"—" }}</td>
+            <td>
+                {% if staff.user.is_active %}
+                    <span class="badge bg-success">Active</span>
+                {% else %}
+                    <span class="badge bg-secondary">Inactive</span>
+                {% endif %}
+            </td>
+            <td class="d-flex gap-1">
+                <a href="{% url 'accounts:staff_edit' staff.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                <form method="post" action="{% url 'accounts:staff_toggle' staff.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-warning">
+                        {% if staff.user.is_active %}Deactivate{% else %}Activate{% endif %}
+                    </button>
+                </form>
+                <form method="post" action="{% url 'accounts:staff_reset_password' staff.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">Temp Password</button>
+                </form>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-muted text-center">No staff accounts yet.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

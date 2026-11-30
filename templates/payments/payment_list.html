@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Payments — Library Management System{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="mb-0">Payments &amp; Receipts</h2>
+        <small class="text-muted">Today is {{ today_date|date:"d M Y" }} — today's collections are separated from previous days</small>
+    </div>
+    <div class="btn-group mt-2 mt-md-0">
+        <a href="?period=all" class="btn btn-sm btn-outline-primary {% if period == 'all' %}active{% endif %}">All</a>
+        <a href="?period=today" class="btn btn-sm btn-outline-primary {% if period == 'today' %}active{% endif %}">Today ({{ today_payments|length }})</a>
+        <a href="?period=older" class="btn btn-sm btn-outline-primary {% if period == 'older' %}active{% endif %}">Previous Days ({{ older_payments|length }})</a>
+        <a href="?period=pending" class="btn btn-sm btn-outline-warning {% if period == 'pending' %}active{% endif %}">Pending ({{ pending_payments|length }})</a>
+    </div>
+</div>
+
+{% if mode_filter %}
+<div class="alert alert-info py-2 d-flex justify-content-between align-items-center">
+    <span>Filtered by mode: <strong>{{ mode_filter|title }}</strong></span>
+    <a href="?period={{ period }}" class="btn btn-sm btn-outline-dark">Show All Modes</a>
+</div>
+{% endif %}
+
+{% if period == 'pending' %}
+    <div class="card"><div class="card-body p-0">
+        {% include "payments/_payment_table.html" with rows=pending_payments empty_msg="No pending payments." badge_label="Pending" %}
+    </div></div>
+{% else %}
+    {% if period == 'all' or period == 'today' %}
+    <div class="d-flex align-items-center gap-2 mb-2">
+        <span class="badge bg-success">Today — {{ today_date|date:"d M Y" }}</span>
+        <hr class="flex-grow-1 my-0">
+    </div>
+    <div class="card mb-4"><div class="card-body p-0">
+        {% include "payments/_payment_table.html" with rows=today_payments empty_msg="No payments collected today yet." is_today=True %}
+    </div></div>
+    {% endif %}
+
+    {% if period == 'all' or period == 'older' %}
+    <div class="d-flex align-items-center gap-2 mb-2 mt-4">
+        <span class="badge bg-secondary">Previous Days (Older Records)</span>
+        <hr class="flex-grow-1 my-0">
+    </div>
+    <div class="card"><div class="card-body p-0">
+        {% include "payments/_payment_table.html" with rows=older_payments empty_msg="No older payments recorded." is_today=False %}
+    </div></div>
+    {% endif %}
+{% endif %}
+{% endblock %}

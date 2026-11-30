@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}{{ member.member_no }} — Member Detail{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h2>{{ member.full_name }} <small class="text-muted">({{ member.member_no }})</small></h2>
+        <span class="badge bg-info text-dark">{{ member.get_member_type_display }}</span>
+        <span class="badge bg-{% if member.status == 'ACTIVE' %}success{% else %}secondary{% endif %}">{{ member.status }}</span>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'members:member_card' member.pk %}" class="btn btn-outline-secondary">Print Card</a>
+        {% if member.member_type == 'OUTSIDER' and member.status != 'CLOSED' %}
+            <a href="{% url 'members:outsider_renew' member.pk %}" class="btn btn-outline-primary">Renew Plan</a>
+        {% elif member.member_type == 'STUDENT' and member.status != 'CLOSED' %}
+            <a href="{% url 'members:student_revalidate' member.pk %}" class="btn btn-outline-primary">Revalidate</a>
+        {% endif %}
+        {% if member.status != 'CLOSED' %}
+            <form method="post" action="{% url 'members:member_suspend' member.pk %}">
+                {% csrf_token %}
+                <button class="btn btn-outline-warning">{% if member.status == 'SUSPENDED' %}Activate{% else %}Suspend{% endif %}</button>
+            </form>
+            <form method="post" action="{% url 'members:member_close' member.pk %}">
+                {% csrf_token %}
+                <button class="btn btn-outline-danger">Close &amp; Refund Deposit</button>
+            </form>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-6"><div class="card"><div class="card-body">
+        <p class="mb-1"><strong>Phone:</strong> {{ member.phone }}</p>
+        <p class="mb-1"><strong>Email:</strong> {{ member.email|default:"—" }}</p>
+        <p class="mb-1"><strong>Institution ID:</strong> {{ member.external_id|default:"—" }} {% if member.department %}({{ member.department }}){% endif %}</p>
+        <p class="mb-0"><strong>ID Proof:</strong> {{ member.id_proof_type|default:"—" }} {{ member.id_proof_number }}</p>
+    </div></div></div>
+    <div class="col-md-6"><div class="card"><div class="card-body">
+        <p class="mb-1"><strong>Valid From:</strong> {{ member.valid_from }} | <strong>Until:</strong> {{ member.valid_until|default:"No expiry" }}</p>
+        <p class="mb-1"><strong>Deposit / Caution Money:</strong> ₹{{ member.deposit_paid }} ({{ member.deposit_status }})</p>
+        <p class="mb-1"><strong>Unpaid Fines:</strong> ₹{{ unpaid_total }}</p>
+        <p class="mb-0"><strong>Portal Login:</strong> {{ member.user.email|default:"None" }}</p>
+    </div></div></div>
+</div>
+
+<h4>Loans</h4>
+<table class="table table-sm table-striped mb-4">
+    <thead><tr><th>Barcode</th><th>Title</th><th>Due Date</th><th>Status</th></tr></thead>
+    <tbody>
+        {% for l in loans %}
+        <tr><td>{{ l.copy.barcode }}</td><td>{{ l.book.title }}</td><td>{{ l.due_date }}</td><td>{{ l.status }}</td></tr>
+        {% empty %}<tr><td colspan="4" class="text-muted">No loans yet.</td></tr>{% endfor %}
+    </tbody>
+</table>
+
+<h4>Fines</h4>
+<table class="table table-sm table-striped mb-4">
+    <thead><tr><th>Reason</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
+    <tbody>
+        {% for f in fines %}
+        <tr>
+            <td>{{ f.reason }} — {{ f.description }}</td>
+            <td>₹{{ f.amount }}</td>
+            <td>{{ f.status }}</td>
+            <td>
+                {% if f.status == 'PENDING' %}
+                    <a href="{% url 'payments:desk_collect' f.pk %}" class="btn btn-sm btn-success">Collect</a>
+                    <a href="{% url 'fines:fine_waive' f.pk %}" class="btn btn-sm btn-outline-warning">Waive</a>
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}<tr><td colspan="4" class="text-muted">No fines.</td></tr>{% endfor %}
+    </tbody>
+</table>
+
+<h4>Payments &amp; Receipts</h4>
+<table class="table table-sm table-striped">
+    <thead><tr><th>Date</th><th>Receipt</th><th>Purpose</th><th>Mode</th><th>Amount</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+        {% for p in payments %}
+        <tr>
+            <td>{{ p.paid_at|default:p.created_at|date:"d M Y, H:i" }}</td>
+            <td><code>{{ p.receipt_no|default:"—" }}</code></td>
+            <td>{{ p.get_purpose_display }}</td>
+            <td>{{ p.get_mode_display }}</td>
+            <td>₹{{ p.amount }}</td>
+            <td>{{ p.status }}</td>
+            <td>{% if p.status == 'SUCCESS' %}<a href="{% url 'payments:receipt' p.pk %}" class="btn btn-sm btn-outline-secondary">Receipt</a>{% endif %}</td>
+        </tr>
+        {% empty %}<tr><td colspan="7" class="text-muted">No payments yet.</td></tr>{% endfor %}
+    </tbody>
+</table>
+{% endblock %}

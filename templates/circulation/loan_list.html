@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Loans — Circulation{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Loans ({{ status_filter }})</h2>
+    <div class="btn-group">
+        <a href="?status=OPEN" class="btn btn-outline-primary {% if status_filter == 'OPEN' %}active{% endif %}">Open</a>
+        <a href="?status=RETURNED" class="btn btn-outline-primary {% if status_filter == 'RETURNED' %}active{% endif %}">Returned</a>
+        <a href="?status=LOST" class="btn btn-outline-primary {% if status_filter == 'LOST' %}active{% endif %}">Lost</a>
+    </div>
+</div>
+<table class="table table-striped align-middle">
+    <thead><tr><th>Member</th><th>Barcode</th><th>Title</th><th>Due Date</th><th>Renewals</th><th>Accruing Fine</th><th>Actions</th></tr></thead>
+    <tbody>
+        {% for loan in loans %}
+        <tr>
+            <td>{{ loan.member.member_no }} — {{ loan.member.full_name }}</td>
+            <td><code>{{ loan.copy.barcode }}</code></td>
+            <td>{{ loan.book.title }}</td>
+            <td>{{ loan.due_date }}</td>
+            <td>{{ loan.renew_count }} / {{ loan.rule_max_renewals }}</td>
+            <td>₹{{ loan.accruing_fine }}</td>
+            <td class="d-flex gap-1">
+                {% if loan.status == 'OPEN' %}
+                <form method="post" action="{% url 'circulation:renew' loan.pk %}">{% csrf_token %}
+                    <button class="btn btn-sm btn-outline-primary">Renew</button>
+                </form>
+                <form method="post" action="{% url 'circulation:mark_lost' loan.pk %}">{% csrf_token %}
+                    <button class="btn btn-sm btn-outline-danger">Mark Lost</button>
+                </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}<tr><td colspan="7" class="text-muted text-center">No loans in this view.</td></tr>{% endfor %}
+    </tbody>
+</table>
+{% endblock %}

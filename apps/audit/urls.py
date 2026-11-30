@@ -1,7 +1,11 @@
+"""URL routing for the audit app."""
+
 from django.urls import path
+
+from . import views
 
 app_name = "audit"
 
 urlpatterns = [
-    # Add URL patterns here
+    path("", views.audit_list_view, name="audit_list"),
 ]

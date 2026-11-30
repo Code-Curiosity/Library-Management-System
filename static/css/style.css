@@ -1,31 +1,65 @@
-/* Library Management System — custom styles */
-
-/* Keep it minimal; Bootstrap handles most styling */
+/* Library Management System — clean, simple, friendly UI */
 
 body {
     min-height: 100vh;
     display: flex;
     flex-direction: column;
+    background-color: #f5f7fb;
+    color: #212529;
 }
 
 main {
     flex: 1;
 }
 
-/* Barcode scan input — make it obvious */
-.scan-input {
-    font-size: 1.25rem;
-    font-family: monospace;
-    letter-spacing: 0.05em;
+.card {
+    border: 1px solid #e6e9f0;
+    border-radius: 0.75rem;
+    box-shadow: 0 2px 6px rgba(18, 38, 63, 0.04);
 }
 
-/* Overdue highlight */
+.quick-action-card {
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+    text-decoration: none;
+    color: inherit;
+    display: block;
+}
+
+.quick-action-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(18, 38, 63, 0.09);
+    color: inherit;
+}
+
+.kpi-card {
+    transition: border-color 0.12s ease;
+    text-decoration: none;
+    color: inherit;
+    display: block;
+}
+
+.kpi-card:hover {
+    border-color: #0d6efd !important;
+    color: inherit;
+}
+
+/* Barcode scan input — large, monospaced, unmistakable */
+.scan-input {
+    font-size: 1.15rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    letter-spacing: 0.04em;
+    padding: 0.65rem 0.9rem;
+}
+
+.table {
+    background-color: #ffffff;
+}
+
 .text-overdue {
     color: #dc3545 !important;
     font-weight: 600;
 }
 
-/* Fine amount */
 .text-fine {
     color: #fd7e14;
     font-weight: 600;

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Receipt {{ payment.receipt_no }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-md-6">
+    {% if next_reading_room %}
+    <div id="redirect-banner" class="alert alert-info d-flex flex-wrap justify-content-between align-items-center mb-3 d-print-none">
+        <span>
+            <i class="bi bi-clock me-1"></i>
+            Going to <strong>Active Reading Room Users</strong> in <strong id="countdown">10</strong>s...
+        </span>
+        <div class="d-flex gap-2 mt-2 mt-sm-0">
+            <button type="button" id="pause-btn" class="btn btn-sm btn-outline-secondary">Stay Here</button>
+            <a href="{% url 'reading_room:session_list' %}" class="btn btn-sm btn-primary">
+                Skip <i class="bi bi-arrow-right ms-1"></i>
+            </a>
+        </div>
+    </div>
+    {% endif %}
+    <div class="card border-dark"><div class="card-body p-4">
+        <div class="text-center mb-3">
+            <h4>{{ library_name }}</h4>
+            <div class="text-muted">Official Payment Receipt</div>
+        </div>
+        <hr>
+        <p><strong>Receipt No:</strong> <code>{{ payment.receipt_no }}</code></p>
+        <p><strong>Date:</strong> {{ payment.paid_at|date:"Y-m-d H:i" }}</p>
+        <p><strong>Member / Visitor:</strong> {{ payment.member.full_name|default:"Walk-in Visitor" }} {% if payment.member %}({{ payment.member.member_no }}){% endif %}</p>
+        <p><strong>Purpose:</strong> {{ payment.get_purpose_display }}</p>
+        <p><strong>Mode:</strong> {{ payment.get_mode_display }}</p>
+        <p class="fs-4"><strong>Amount:</strong> ₹{{ payment.amount }}</p>
+        <p class="small text-muted">{{ payment.notes }}</p>
+        <div class="d-flex gap-2 d-print-none">
+            <button id="print-btn" onclick="window.print()" class="btn btn-outline-primary">Print Receipt</button>
+            {% if next_reading_room %}
+                <a href="{% url 'reading_room:session_list' %}" class="btn btn-primary">Active Readers in Room</a>
+            {% endif %}
+        </div>
+    </div></div>
+</div></div>
+{% endblock %}
+
+{% block extra_js %}
+{% if next_reading_room %}
+<script>
+    let seconds = 10;
+    let paused = false;
+    const countEl = document.getElementById("countdown");
+    const bannerEl = document.getElementById("redirect-banner");
+    const pauseBtn = document.getElementById("pause-btn");
+    const printBtn = document.getElementById("print-btn");
+    const targetUrl = "{% url 'reading_room:session_list' %}";
+
+    function stopRedirect(msg) {
+        paused = true;
+        bannerEl.innerHTML = `<span>${msg}</span><a href="${targetUrl}" class="btn btn-sm btn-primary">Go to Active Users</a>`;
+    }
+
+    pauseBtn.addEventListener("click", () => stopRedirect("Auto-redirect paused."));
+    printBtn.addEventListener("click", () => stopRedirect("Paused while printing."));
+
+    const timer = setInterval(() => {
+        if (paused) { clearInterval(timer); return; }
+        seconds -= 1;
+        if (seconds <= 0) {
+            clearInterval(timer);
+            window.location.href = targetUrl;
+        } else {
+            countEl.textContent = seconds;
+        }
+    }, 1000);
+</script>
+{% endif %}
+{% endblock %}

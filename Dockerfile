@@ -1,26 +1,33 @@
 FROM python:3.12-slim
 
-# Set environment variables
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
-# Set work directory
 WORKDIR /app
 
-# Install system dependencies
+# Install runtime libs (libpq for PostgreSQL)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpq-dev \
+    libpq5 \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Python dependencies
+# Install Python dependencies first (cached Docker layer)
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy project
+# Copy application source
 COPY . .
 
-# Collect static files
-RUN python manage.py collectstatic --noinput --settings=config.settings.prod 2>/dev/null || true
+# Build staticfiles manifest using a build-time placeholder SECRET_KEY
+RUN SECRET_KEY=build-placeholder-key \
+    DJANGO_SETTINGS_MODULE=config.settings.prod \
+    python manage.py collectstatic --noinput
 
-# Run with gunicorn
-CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000"]
+# Run as non-root user for production security
+RUN adduser --disabled-password --gecos "" appuser \
+    && mkdir -p /app/media \
+    && chown -R appuser:appuser /app
+USER appuser
+
+EXPOSE 8000
+
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--threads", "2", "--timeout", "60"]

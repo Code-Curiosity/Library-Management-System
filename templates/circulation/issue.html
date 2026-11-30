@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Issue Book — Circulation Desk{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h3 class="mb-0"><i class="bi bi-box-arrow-up-right text-primary me-2"></i>Issue Book</h3>
+                        <small class="text-muted">Scan card &amp; barcode, or pick an available copy on the right</small>
+                    </div>
+                    <a href="{% url 'members:member_list' %}" class="btn btn-sm btn-outline-secondary">Find Member</a>
+                </div>
+
+                <form method="post">
+                    {% csrf_token %}
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                    {% endif %}
+                    <div class="mb-3">
+                        <label class="form-label fw-medium" for="{{ form.member_no.id_for_label }}">1. {{ form.member_no.label }}</label>
+                        {{ form.member_no }}
+                        {{ form.member_no.errors }}
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label fw-medium" for="{{ form.barcode.id_for_label }}">2. {{ form.barcode.label }}</label>
+                        {{ form.barcode }}
+                        {{ form.barcode.errors }}
+                    </div>
+                    <button class="btn btn-primary w-100 btn-lg">Issue Book</button>
+                </form>
+
+                {% if issued_loan %}
+                <div class="alert alert-success mt-4 mb-0">
+                    <h6 class="alert-heading fw-bold"><i class="bi bi-check-circle me-1"></i> Loan #{{ issued_loan.pk }} Issued</h6>
+                    <div>Member: <strong>{{ issued_loan.member.full_name }}</strong> ({{ issued_loan.member.member_no }})</div>
+                    <div>Copy: <strong>{{ issued_loan.book.title }}</strong> (<code>{{ issued_loan.copy.barcode }}</code>)</div>
+                    <div>Due Date: <span class="badge bg-dark fs-6 mt-1">{{ issued_loan.due_date }}</span></div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span class="fw-semibold"><i class="bi bi-upc-scan me-1 text-success"></i>Available Barcodes</span>
+                <a href="{% url 'inventory:copy_list' %}?status=AVAILABLE" class="small text-decoration-none">Full Search</a>
+            </div>
+            <div class="card-body pb-2">
+                <input type="text"
+                       name="q"
+                       class="form-control form-control-sm mb-2"
+                       placeholder="Search available copy by title, barcode, or shelf..."
+                       hx-get="{% url 'inventory:copy_picker' %}?status=AVAILABLE&target={{ form.barcode.id_for_label }}"
+                       hx-trigger="load, keyup changed delay:250ms"
+                       hx-target="#issue-copy-picker">
+            </div>
+            <div id="issue-copy-picker" style="max-height: 360px; overflow-y: auto;"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}

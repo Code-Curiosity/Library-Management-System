@@ -1,0 +1,65 @@
+<div class="table-responsive">
+<table class="table table-hover align-middle mb-0">
+    <thead>
+        <tr>
+            <th>Barcode</th>
+            <th>Book Title</th>
+            <th>Type</th>
+            <th>Shelf</th>
+            <th>Status</th>
+            <th>Condition</th>
+            <th>Quick Action</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for copy in copies %}
+        <tr>
+            <td><code class="fs-6">{{ copy.barcode }}</code></td>
+            <td>
+                <a href="{% url 'catalog:book_detail' copy.book.pk %}" class="text-decoration-none fw-medium">{{ copy.book.title }}</a>
+                <br><small class="text-muted">{% for a in copy.book.authors.all %}{{ a.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</small>
+            </td>
+            <td><span class="badge bg-secondary">{{ copy.book.get_item_type_display }}</span></td>
+            <td>{{ copy.shelf_location|default:"—" }}</td>
+            <td>
+                {% if copy.active_reading_usages %}
+                    {% with usage=copy.active_reading_usages.0 %}
+                    <span class="badge bg-warning text-dark">In Reading Room</span>
+                    <br><small class="text-muted">
+                        Used by
+                        {% if usage.session.member %}
+                            {{ usage.session.member.member_no }} ({{ usage.session.member.full_name }})
+                        {% else %}
+                            {{ usage.session.visitor_name }} (Walk-in)
+                        {% endif %}
+                        since {{ usage.taken_at|date:"H:i" }}
+                    </small>
+                    {% endwith %}
+                {% else %}
+                    <span class="badge bg-{% if copy.status == 'AVAILABLE' %}success{% elif copy.status == 'ISSUED' %}primary{% elif copy.status == 'RESERVED' %}warning text-dark{% else %}secondary{% endif %}">
+                        {{ copy.get_status_display }}
+                    </span>
+                    {% if copy.active_loans %}
+                        <br><small class="text-muted">Held by {{ copy.active_loans.0.member.member_no }} (due {{ copy.active_loans.0.due_date }})</small>
+                    {% endif %}
+                {% endif %}
+            </td>
+            <td>{{ copy.get_condition_display }}</td>
+            <td>
+                {% if copy.active_reading_usages %}
+                    <a href="{% url 'reading_room:session_list' %}" class="btn btn-sm btn-outline-warning text-dark">In Room</a>
+                {% elif copy.status == 'AVAILABLE' %}
+                    <a href="{% url 'circulation:issue' %}?barcode={{ copy.barcode }}" class="btn btn-sm btn-outline-primary">Issue</a>
+                {% elif copy.status == 'ISSUED' %}
+                    <a href="{% url 'circulation:return' %}?barcode={{ copy.barcode }}" class="btn btn-sm btn-outline-success">Return</a>
+                {% else %}
+                    <span class="text-muted small">—</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-muted text-center py-3">No matching copies found.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
