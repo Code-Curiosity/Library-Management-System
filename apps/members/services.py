@@ -1,5 +1,6 @@
 """Business rules for members: policies, registration, renewal, no-dues closure."""
 
+import smtplib
 from datetime import timedelta
 from decimal import Decimal
 
@@ -146,6 +147,12 @@ def register_member(
     portal_user = None
     temp_password = None
     clean_email = (email or "").strip().lower()
+    if clean_email:
+        if Member.objects.filter(email__iexact=clean_email).exists():
+            raise MemberError(f"A member with email '{clean_email}' already exists.")
+        if User.objects.filter(email__iexact=clean_email).exists():
+            raise MemberError(f"An account with email '{clean_email}' already exists.")
+
     if create_portal_account:
         # Members without an email get an internal login identifier and log in via Member Number
         login_email = clean_email or f"{member_no.lower()}@member.local"
@@ -163,7 +170,10 @@ def register_member(
                 phone=phone,
                 must_change_password=True,
             )
-            account_services.send_set_password_email(portal_user, request=request)
+            try:
+                account_services.send_set_password_email(portal_user, request=request)
+            except (smtplib.SMTPException, OSError) as exc:
+                portal_user._email_error = str(exc)
         else:
             from django.utils.crypto import get_random_string
 
@@ -433,7 +443,11 @@ def provision_member_portal_login(
     if use_email_link and clean_email:
         member.user.must_change_password = True
         member.user.save(update_fields=["must_change_password"])
-        set_password_link = account_services.send_set_password_email(member.user, request=request)
+        try:
+            set_password_link = account_services.send_set_password_email(member.user, request=request)
+        except (smtplib.SMTPException, OSError) as exc:
+            set_password_link = account_services.build_set_password_link(member.user, request=request)
+            member.user._email_error = str(exc)
     else:
         temp_password = account_services.generate_temp_password(member.user)
 
@@ -446,3 +460,94 @@ def provision_member_portal_login(
         ip_address=ip_address,
     )
     return temp_password, set_password_link
+
+
+@transaction.atomic
+def update_member(
+    member,
+    *,
+    member_type,
+    status,
+    full_name,
+    phone,
+    email="",
+    external_id="",
+    department="",
+    id_proof_type="",
+    id_proof_number="",
+    address="",
+    valid_until=None,
+    notes="",
+    actor=None,
+    ip_address="",
+):
+    """Update member type (e.g. Student -> Outsider), status, address, and contact info."""
+    if member.status == Member.Status.CLOSED:
+        raise MemberError("Cannot edit a Closed membership.")
+    if status not in (Member.Status.ACTIVE, Member.Status.SUSPENDED, Member.Status.EXPIRED):
+        raise MemberError("Use Close & Refund Deposit to close a membership.")
+
+    ensure_default_policies()
+    clean_email = (email or "").strip().lower()
+    if clean_email:
+        if Member.objects.filter(email__iexact=clean_email).exclude(pk=member.pk).exists():
+            raise MemberError(f"Another member already uses email '{clean_email}'.")
+        user_qs = User.objects.filter(email__iexact=clean_email)
+        if member.user_id:
+            user_qs = user_qs.exclude(pk=member.user_id)
+        if user_qs.exists():
+            raise MemberError(f"Another portal account already uses email '{clean_email}'.")
+
+    new_masked_id = mask_id_number(id_proof_number) if (id_proof_number or "").strip() else member.id_proof_number
+    if member_type == MemberType.OUTSIDER and not ((id_proof_type or "").strip() and new_masked_id):
+        raise MemberError("Outsider Members must have an ID proof type and number.")
+
+    old_type = member.member_type
+    old_status = member.status
+    policy = MemberTypePolicy.objects.get(member_type=member_type)
+    if member_type == MemberType.EMPLOYEE or policy.validity_days is None:
+        resolved_valid_until = None
+    elif valid_until is not None:
+        resolved_valid_until = valid_until
+    elif member.valid_until is None:
+        resolved_valid_until = timezone.localdate() + timedelta(days=policy.validity_days)
+    else:
+        resolved_valid_until = member.valid_until
+
+    member.member_type = member_type
+    member.status = status
+    member.full_name = full_name.strip()
+    member.phone = phone.strip()
+    member.email = clean_email
+    member.external_id = (external_id or "").strip()
+    member.department = (department or "").strip()
+    member.id_proof_type = (id_proof_type or "").strip()
+    member.id_proof_number = new_masked_id
+    member.address = (address or "").strip()
+    member.valid_until = resolved_valid_until
+    member.notes = (notes or "").strip()
+    member.save()
+
+    if member.user is not None:
+        name_parts = member.full_name.split(None, 1)
+        member.user.first_name = name_parts[0]
+        member.user.last_name = name_parts[1] if len(name_parts) > 1 else ""
+        member.user.phone = member.phone
+        update_fields = ["first_name", "last_name", "phone"]
+        if clean_email and member.user.email != clean_email:
+            member.user.email = clean_email
+            update_fields.append("email")
+        member.user.save(update_fields=update_fields)
+
+    audit_services.record(
+        actor=actor,
+        action="MEMBER_UPDATED",
+        entity_type="Member",
+        entity_id=member.pk,
+        summary=(
+            f"Updated {member.member_no}: type {old_type}->{member_type}, "
+            f"status {old_status}->{status}"
+        ),
+        ip_address=ip_address,
+    )
+    return member

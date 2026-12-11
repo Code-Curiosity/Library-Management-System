@@ -153,7 +153,7 @@ def expire_ready_holds(as_of_date=None):
     """Expire READY holds past ready_until and pass each copy to the next WAITING member."""
     today = as_of_date or timezone.localdate()
     expired_list = list(
-        Reservation.objects.select_for_update()
+        Reservation.objects.select_for_update(of=("self",))
         .filter(status=Reservation.Status.READY, ready_until__lt=today)
         .select_related("copy")
     )

@@ -10,6 +10,11 @@
     </div>
     <div class="d-flex gap-2">
         <a href="{% url 'members:member_card' member.pk %}" class="btn btn-outline-secondary">Print Card</a>
+        {% if member.status != 'CLOSED' %}
+            {% if user.is_superuser or perms.members.manage_members %}
+                <a href="{% url 'members:member_edit' member.pk %}" class="btn btn-primary">Edit Status / Profile</a>
+            {% endif %}
+        {% endif %}
         {% if member.member_type == 'OUTSIDER' and member.status != 'CLOSED' %}
             <a href="{% url 'members:outsider_renew' member.pk %}" class="btn btn-outline-primary">Renew Plan</a>
         {% elif member.member_type == 'STUDENT' and member.status != 'CLOSED' %}
@@ -63,6 +68,10 @@
                     <button class="btn btn-sm btn-outline-secondary">Send / Show Set-Password Link</button>
                 </form>
                 {% endif %}
+            </div>
+            <div class="form-text mt-1">
+                <strong>Temp Password:</strong> shows a one-time password on screen (for members without email or walk-up help).
+                {% if member.email %}<strong>Set-Password Link:</strong> emails a reset link to {{ member.email }} and displays it on the next page.{% endif %}
             </div>
             {% endif %}
         </div>

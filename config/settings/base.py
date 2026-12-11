@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 
 import environ
+from django.contrib.messages import constants as message_constants
 
 # ------------------------------------------------------------------
 # Paths
@@ -149,6 +150,11 @@ MEDIA_ROOT = BASE_DIR / "media"
 # Default primary key
 # ------------------------------------------------------------------
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Map Django's ERROR level to Bootstrap's alert-danger class
+MESSAGE_TAGS = {
+    message_constants.ERROR: "danger",
+}
 
 # ------------------------------------------------------------------
 # Login URLs & Session / Token Expiry

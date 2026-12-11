@@ -65,7 +65,14 @@
                 {% endif %}
             </td>
             <td>₹{{ m.deposit_paid }} <small class="text-muted">({{ m.deposit_status }})</small></td>
-            <td><a href="{% url 'members:member_detail' m.pk %}" class="btn btn-sm btn-outline-primary">View</a></td>
+            <td class="text-nowrap">
+                <a href="{% url 'members:member_detail' m.pk %}" class="btn btn-sm btn-outline-primary">View</a>
+                {% if m.status != 'CLOSED' %}
+                    {% if user.is_superuser or perms.members.manage_members %}
+                        <a href="{% url 'members:member_edit' m.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                    {% endif %}
+                {% endif %}
+            </td>
         </tr>
         {% empty %}
         <tr><td colspan="9" class="text-muted text-center py-3">No members found.</td></tr>

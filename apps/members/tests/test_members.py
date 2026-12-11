@@ -189,3 +189,112 @@ def test_provision_portal_login_from_member_detail_for_existing_member(client):
     member.refresh_from_db()
     assert member.user is not None
     assert member.member_no in resp.content.decode()
+
+
+@pytest.mark.django_db
+def test_duplicate_email_is_blocked_even_without_portal_account_and_email_link_sends(client, mailoutbox):
+    admin = User.objects.create_superuser(email="admin@lib.com", password="Pass12345!")
+
+    # First member registered with email + portal login
+    m1, _ = services.register_member(
+        member_type=MemberType.STUDENT,
+        full_name="First Member",
+        phone="9876533333",
+        email="dup@example.com",
+        created_by=admin,
+        create_portal_account=True,
+        send_invite=False,
+    )
+
+    # Registering a second member with the same email (even unchecked) is blocked at service & form level
+    with pytest.raises(services.MemberError, match="already exists"):
+        services.register_member(
+            member_type=MemberType.STUDENT,
+            full_name="Second Member",
+            phone="9876544444",
+            email="DUP@example.com",
+            created_by=admin,
+            create_portal_account=False,
+        )
+
+    client.force_login(admin)
+    form_resp = client.post(
+        reverse("members:member_register"),
+        {
+            "member_type": MemberType.STUDENT,
+            "full_name": "Second Member",
+            "phone": "9876544444",
+            "email": "dup@example.com",
+            "payment_mode": Payment.Mode.CASH,
+            "confirm_payment": "on",
+        },
+    )
+    assert form_resp.status_code == 200
+    assert b"already exists" in form_resp.content
+
+    # Clicking Send / Show Set-Password Link on existing member sends email and renders link page
+    link_resp = client.post(reverse("members:member_portal_access", args=[m1.pk]), {"mode": "link"})
+    assert link_resp.status_code == 200
+    assert len(mailoutbox) == 1
+    assert mailoutbox[0].to == ["dup@example.com"]
+    assert b"/accounts/password/set/" in link_resp.content
+
+    # Error alerts render with Bootstrap alert-danger instead of alert-error
+    m1.status = Member.Status.CLOSED
+    m1.save()
+    err_resp = client.post(
+        reverse("members:member_portal_access", args=[m1.pk]),
+        {"mode": "link"},
+        follow=True,
+    )
+    assert b"alert-danger" in err_resp.content
+
+
+@pytest.mark.django_db
+def test_edit_member_changes_student_to_outsider_status_and_address(client):
+    from apps.audit.models import AuditLog
+
+    admin = User.objects.create_superuser(email="admin@lib.com", password="Pass12345!")
+    student, _ = services.register_member(
+        member_type=MemberType.STUDENT,
+        full_name="Graduating Student",
+        phone="9876555555",
+        email="grad@example.com",
+        address="Old Hostel Room 12",
+        created_by=admin,
+        create_portal_account=True,
+        send_invite=False,
+    )
+
+    client.force_login(admin)
+
+    # Registered members list shows Edit button for active member
+    list_resp = client.get(reverse("members:member_list"))
+    assert list_resp.status_code == 200
+    assert reverse("members:member_edit", args=[student.pk]).encode() in list_resp.content
+
+    # Convert Student -> Outsider, change status to SUSPENDED, update address & ID proof
+    edit_url = reverse("members:member_edit", args=[student.pk])
+    post_resp = client.post(
+        edit_url,
+        {
+            "member_type": MemberType.OUTSIDER,
+            "status": Member.Status.SUSPENDED,
+            "full_name": "Graduating Student",
+            "phone": "9876555555",
+            "email": "grad.new@example.com",
+            "id_proof_type": "Aadhaar",
+            "id_proof_number": "9988 7766 5544",
+            "address": "42 Park Avenue, Pune",
+            "notes": "Graduated, converted to outsider",
+        },
+    )
+    assert post_resp.status_code == 302
+    student.refresh_from_db()
+    assert student.member_type == MemberType.OUTSIDER
+    assert student.status == Member.Status.SUSPENDED
+    assert student.address == "42 Park Avenue, Pune"
+    assert student.id_proof_type == "Aadhaar"
+    assert student.id_proof_number == "XXXX-5544"
+    assert student.user.email == "grad.new@example.com"
+    assert AuditLog.objects.filter(action="MEMBER_UPDATED", entity_id=str(student.pk)).exists()

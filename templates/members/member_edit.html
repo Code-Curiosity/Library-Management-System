@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Edit {{ member.member_no }} — Library Management System{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h3 class="mb-0">Edit Member: {{ member.full_name }}</h3>
+                        <small class="text-muted"><code>{{ member.member_no }}</code> &bull; Update status, type (e.g. Student &rarr; Outsider), address, or contact details</small>
+                    </div>
+                </div>
+
+                <form method="post">
+                    {% csrf_token %}
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                    {% endif %}
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium" for="{{ form.member_type.id_for_label }}">{{ form.member_type.label }}</label>
+                            {{ form.member_type }}
+                            {{ form.member_type.errors }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-medium" for="{{ form.status.id_for_label }}">{{ form.status.label }}</label>
+                            {{ form.status }}
+                            {{ form.status.errors }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }}</label>
+                            {{ form.full_name }}
+                            {{ form.full_name.errors }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="{{ form.phone.id_for_label }}">{{ form.phone.label }}</label>
+                            {{ form.phone }}
+                            {{ form.phone.errors }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+                            {{ form.email }}
+                            {{ form.email.errors }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="{{ form.valid_until.id_for_label }}">{{ form.valid_until.label }}</label>
+                            {{ form.valid_until }}
+                            {{ form.valid_until.errors }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="{{ form.external_id.id_for_label }}">{{ form.external_id.label }}</label>
+                            {{ form.external_id }}
+                            {{ form.external_id.errors }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="{{ form.department.id_for_label }}">{{ form.department.label }}</label>
+                            {{ form.department }}
+                            {{ form.department.errors }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="{{ form.id_proof_type.id_for_label }}">{{ form.id_proof_type.label }}</label>
+                            {{ form.id_proof_type }}
+                            {{ form.id_proof_type.errors }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="{{ form.id_proof_number.id_for_label }}">{{ form.id_proof_number.label }}</label>
+                            {{ form.id_proof_number }}
+                            {% if member.id_proof_number %}
+                                <div class="form-text">Current saved ID: <code>{{ member.id_proof_number }}</code></div>
+                            {% endif %}
+                            {{ form.id_proof_number.errors }}
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="{{ form.address.id_for_label }}">{{ form.address.label }}</label>
+                            {{ form.address }}
+                            {{ form.address.errors }}
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>
+                            {{ form.notes }}
+                            {{ form.notes.errors }}
+                        </div>
+                    </div>
+                    <div class="mt-4 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">Save Changes</button>
+                        <a href="{% url 'members:member_detail' member.pk %}" class="btn btn-outline-secondary">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

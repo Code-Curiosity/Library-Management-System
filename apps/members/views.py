@@ -20,6 +20,7 @@ from apps.reservations.models import Reservation
 
 from . import permissions, services
 from .forms import (
+    MemberEditForm,
     MemberRegisterForm,
     MemberTypePolicyForm,
     OutsiderRenewForm,
@@ -112,6 +113,11 @@ def member_register_view(request):
             if member.user is not None:
                 from apps.accounts.services import build_set_password_link
 
+                email_err = getattr(member.user, "_email_error", "")
+                if email_err:
+                    messages.warning(request, f"Member registered, but email could not be sent ({email_err}). Share the link below manually.")
+                else:
+                    messages.success(request, f"Registered {member.member_no} and emailed a set-password link to {member.user.email}.")
                 link = build_set_password_link(member.user, request=request)
                 return render(
                     request,
@@ -120,6 +126,7 @@ def member_register_view(request):
                         "staff_user": member.user,
                         "member": member,
                         "set_password_link": link,
+                        "email_error": email_err,
                         "back_url": reverse("members:member_detail", args=[member.pk]),
                         "back_label": f"View {member.member_no} Profile",
                     },
@@ -205,6 +212,47 @@ def student_revalidate_view(request, pk):
     return render(request, "members/student_revalidate.html", {"member": member, "form": form})
 
 
+@require_permission_check(permissions.can_manage_members)
+def member_edit_view(request, pk):
+    """Edit a member's type (e.g. Student -> Outsider), status, address, and contact details."""
+    member = get_object_or_404(Member.objects.select_related("user"), pk=pk)
+    if member.status == Member.Status.CLOSED:
+        messages.error(request, "Closed memberships cannot be edited.")
+        return redirect("members:member_detail", pk=member.pk)
+
+    initial = {
+        "member_type": member.member_type,
+        "status": member.status,
+        "full_name": member.full_name,
+        "phone": member.phone,
+        "email": member.email,
+        "external_id": member.external_id,
+        "department": member.department,
+        "id_proof_type": member.id_proof_type,
+        "address": member.address,
+        "valid_until": member.valid_until,
+        "notes": member.notes,
+    }
+    form = MemberEditForm(request.POST or None, initial=initial, member=member)
+    if request.method == "POST" and form.is_valid():
+        try:
+            services.update_member(
+                member,
+                **form.cleaned_data,
+                actor=request.user,
+                ip_address=get_client_ip(request),
+            )
+            messages.success(
+                request,
+                f"Updated {member.member_no} ({member.get_member_type_display()}, {member.get_status_display()}).",
+            )
+            return redirect("members:member_detail", pk=member.pk)
+        except services.MemberError as exc:
+            form.add_error(None, str(exc))
+
+    return render(request, "members/member_edit.html", {"member": member, "form": form})
+
+
 @require_POST
 @require_permission_check(permissions.can_manage_members)
 def member_toggle_suspend_view(request, pk):
@@ -243,6 +291,11 @@ def member_portal_access_view(request, pk):
             request=request,
             ip_address=get_client_ip(request),
         )
+        email_err = getattr(member.user, "_email_error", "")
+        if link and email_err:
+            messages.warning(request, f"Could not send email ({email_err}). Share the one-time link below manually.")
+        elif link:
+            messages.success(request, f"Set-password link emailed to {member.user.email}.")
         return render(
             request,
             "accounts/staff_temp_password.html",
@@ -251,6 +304,7 @@ def member_portal_access_view(request, pk):
                 "member": member,
                 "temp_password": temp_pw,
                 "set_password_link": link,
+                "email_error": email_err,
                 "back_url": reverse("members:member_detail", args=[member.pk]),
                 "back_label": f"Back to {member.member_no}",
             },

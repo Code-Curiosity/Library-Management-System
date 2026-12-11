@@ -11,6 +11,7 @@ urlpatterns = [
     path("picker/", views.member_picker_view, name="member_picker"),
     path("new/", views.member_register_view, name="member_register"),
     path("<int:pk>/", views.member_detail_view, name="member_detail"),
+    path("<int:pk>/edit/", views.member_edit_view, name="member_edit"),
     path("<int:pk>/card/", views.member_card_view, name="member_card"),
     path("<int:pk>/renew/", views.outsider_renew_view, name="outsider_renew"),
     path("<int:pk>/revalidate/", views.student_revalidate_view, name="student_revalidate"),

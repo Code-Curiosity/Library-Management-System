@@ -141,7 +141,7 @@ def submit_manual_upi_reference(*, fine, reference, actor=None, ip_address=""):
 @transaction.atomic
 def verify_manual_upi_payment(payment, *, actor, approve=True, ip_address=""):
     """Accountant verifies (or rejects) a manual UPI reference payment."""
-    payment = Payment.objects.select_for_update().select_related("fine", "member").get(pk=payment.pk)
+    payment = Payment.objects.select_for_update(of=("self",)).select_related("fine", "member").get(pk=payment.pk)
     if payment.mode != Payment.Mode.MANUAL_UPI_REF or payment.status != Payment.Status.PENDING:
         raise PaymentError("Only pending manual UPI payments can be verified.")
 
@@ -271,7 +271,7 @@ def process_razorpay_webhook(*, event_id, event_type, raw_body, payload_dict, si
     rzp_payment_id = entity.get("id", "")
     amount_paise = entity.get("amount", 0)
 
-    payment = Payment.objects.select_for_update().select_related("fine", "member").filter(
+    payment = Payment.objects.select_for_update(of=("self",)).select_related("fine", "member").filter(
         gateway_order_id=order_id
     ).first()
     if payment is None:
