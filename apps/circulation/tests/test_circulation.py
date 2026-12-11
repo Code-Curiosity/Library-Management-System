@@ -222,3 +222,38 @@ def test_damage_tracking_charges_only_when_worse_and_prevents_double_billing(lib
     res2 = services.return_book(copy=copy, received_by=admin, is_worse=False)
     assert res2["damage_fine"] is None
     assert Fine.objects.filter(reason=Fine.Reason.DAMAGED).count() == 1
+
+
+@pytest.mark.django_db
+def test_issue_view_accepts_shorthand_and_member_picker(client, library_setup):
+    admin = library_setup["admin"]
+    student = library_setup["student"]
+    employee = library_setup["employee"]
+    copy1, copy2 = library_setup["g_copies"]
+    client.force_login(admin)
+
+    student_digits = str(int(student.member_no.split("-")[1]))
+    copy1_digits = str(int(copy1.barcode.split("-")[1]))
+
+    # Numeric shorthand ("1") and numeric barcode shorthand work cleanly
+    resp1 = client.post(
+        "/circulation/issue/",
+        {"member_no": student_digits, "barcode": copy1_digits},
+    )
+    assert resp1.status_code == 200
+    assert Loan.objects.filter(member=student, copy=copy1, status=Loan.Status.OPEN).exists()
+
+    # Case-insensitive member_no and barcode work cleanly
+    resp2 = client.post(
+        "/circulation/issue/",
+        {"member_no": employee.member_no.lower(), "barcode": copy2.barcode.lower()},
+    )
+    assert resp2.status_code == 200
+    assert Loan.objects.filter(member=employee, copy=copy2, status=Loan.Status.OPEN).exists()
+
+    # Member picker supports numeric shorthand and renders 1-click Use button
+    picker_resp = client.get("/members/picker/", {"q": student_digits, "target": "id_member_no"})
+    assert picker_resp.status_code == 200
+    assert student.member_no.encode() in picker_resp.content
+    assert b"Use" in picker_resp.content
+

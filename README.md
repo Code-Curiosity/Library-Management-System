@@ -1,143 +1,161 @@
 # Library Management System
 
-A complete library management product for a real library. Staff run daily desk work (members, books, issue, return, fines). Members search and manage their own loans online. The admin controls policies and sees reports.
+A practical, role-based web application for running a real library—covering book cataloging, barcode copy tracking, desk issue/return/renewals, reading room check-ins, fines & receipts, reservations, member self-service, and reporting.
 
-## Quick Start (Docker)
+---
 
-```bash
-# 1. Clone the repo
-git clone <your-repo-url>
+## Key Features
+
+- **Role-Based Staff Access:** Separate permissions for **Admin**, **Librarian**, **Circulation Clerk**, **Cataloguer**, **Accountant**, and **Auditor**, plus custom roles.
+- **Catalog & Barcodes:** Manage books, authors, and categories; auto-generate `LIB-XXXXXX` copy barcodes on creation or batch-add copies; print shelf/barcode labels; live HTMX search.
+- **Flexible Borrowing Rules:** Configurable `LoanRule` matrix (**Member Type × Item Type**: General, Textbook, Reference). Rules are snapshotted onto each loan at issue time so later policy edits never break existing loans.
+- **Fast Circulation Desk:** Issue and return by scanning or typing card/barcode shorthand (`1` → `MEM-0001`, `10` → `LIB-000010`), plus live Member and Available Barcode pickers. Blocks expired/suspended members, borrowing caps, unpaid fine limits, and copies currently in the Reading Room.
+- **Reading Room:** Check in members or walk-in visitors with seat conflict detection + nearby seat suggestions, track in-room books (preventing external issue while in use), live search, and auto-redirect check-out receipts.
+- **Fines, Deposits & Receipts:** Automatic late-fine calculation (`(days late - grace) × rate`, capped at book price), condition-based damage charges, refundable caution deposits, desk cash/UPI/card receipts, and optional Razorpay checkout.
+- **Member Self-Service Portal:** Members sign in using email or **Member Number** (`MEM-XXXX`), view active loans, renew eligible books, place/cancel holds, see fines & receipts, and reset passwords via email.
+- **Dashboard, CSV Reports & Audit Trail:** Live daily desk KPIs, formula-safe CSV exports (`overdue`, `collections`, `members`, `inventory`), and a read-only audit log of all staff/system actions.
+
+---
+
+## Tech Stack
+
+- **Backend:** Python 3.12, Django 5
+- **Database:** PostgreSQL 16 (production / Docker / CI) · SQLite (local development when `DATABASE_URL` is omitted)
+- **Frontend:** Server-rendered Django templates, Bootstrap 5, HTMX
+- **Email:** SMTP (SendGrid / standard SMTP) with console fallback in dev
+- **Deployment & CI:** Docker, Gunicorn, WhiteNoise, GitHub Actions
+
+---
+
+## Quick Start (Local Development — No Docker)
+
+```powershell
+# 1. Open the Codebase folder
 cd Codebase
 
-# 2. Copy environment file
-cp .env.example .env
+# 2. Create and activate a virtual environment
+python -m venv .venv
+.venv\Scripts\activate          # Windows
+# source .venv/bin/activate     # Mac / Linux
 
-# 3. Build and start
-docker compose up --build
-
-# 4. In another terminal, run migrations and create admin
-docker compose exec web python manage.py migrate
-docker compose exec web python manage.py createsuperuser
-
-# 5. Open http://localhost:8000
-```
-
-## Quick Start (Local, no Docker)
-
-```bash
-# 1. Create a virtual environment
-python -m venv venv
-venv\Scripts\activate      # Windows
-# source venv/bin/activate  # Mac/Linux
-
-# 2. Install dependencies
+# 3. Install dependencies
 pip install -r requirements.txt
 
-# 3. Copy environment file
-cp .env.example .env
+# 4. Copy environment config (uses SQLite automatically)
+copy .env.example .env          # Windows (or: cp .env.example .env on Mac/Linux)
 
-# 4. Run migrations (uses SQLite by default without DATABASE_URL)
+# 5. Apply migrations and load demo data (roles, rules, 15 books, 40 copies, staff & members)
 python manage.py migrate
+python manage.py seed_demo_data
 
-# 5. Create admin user
-python manage.py createsuperuser
-
-# 6. Run the server
+# 6. Start the server
 python manage.py runserver
 ```
 
-## Stack
+Open **http://127.0.0.1:8000/** in your browser.
 
-- **Backend:** Python 3.12, Django 5, PostgreSQL 16
-- **Frontend:** Server-rendered templates, HTMX, Bootstrap 5
-- **Payments:** Razorpay (UPI, cards, netbanking)
-- **Deployment:** Docker, GitHub Actions CI
+---
 
-## Project Structure
+## Quick Start (Docker + PostgreSQL)
 
-```
-Codebase/
-├── manage.py                  # Django CLI
-├── config/                    # Project-wide settings
-│   ├── settings/
-│   │   ├── base.py            # Shared settings
-│   │   ├── dev.py             # Development overrides
-│   │   └── prod.py            # Production overrides
-│   ├── urls.py                # Root URL routing
-│   └── wsgi.py                # WSGI entry point
-├── apps/                      # 13 Django apps (one per module)
-│   ├── accounts/              # Auth, staff, roles
-│   ├── core/                  # Library-wide settings
-│   ├── members/               # Member management
-│   ├── catalog/               # Books, authors, categories
-│   ├── inventory/             # Physical copies, barcodes
-│   ├── circulation/           # Issue, return, renew
-│   ├── reservations/          # Holds queue
-│   ├── fines/                 # Fine calculation
-│   ├── payments/              # Cash + Razorpay
-│   ├── reading_room/          # Walk-in visitors
-│   ├── notifications/         # Email alerts
-│   ├── reports/               # Dashboard + CSV
-│   └── audit/                 # Audit log
-├── templates/                 # HTML templates
-├── static/                    # CSS, JS, images
-├── scripts/                   # Seed data, nightly jobs
-├── docs/                      # Architecture and rules docs
-├── Dockerfile                 # Container image
-├── docker-compose.yml         # Dev environment
-├── Makefile                   # Short commands
-├── requirements.txt           # Python dependencies
-└── .github/workflows/ci.yml   # CI pipeline
+```bash
+cd Codebase
+cp .env.example .env
+docker compose -f docker-compose.prod.yml up --build -d
+docker compose -f docker-compose.prod.yml exec web python manage.py migrate
+docker compose -f docker-compose.prod.yml exec web python manage.py createsuperuser
 ```
 
-## Every App Follows the Same Layout
+---
 
-```
-apps/<module>/
-├── models.py        # Database tables
-├── services.py      # ALL business rules (the important file)
-├── views.py         # Thin: read request → call service → return page
-├── forms.py         # Input validation
-├── urls.py          # URL → view mapping
-├── permissions.py   # Access control checks
-├── admin.py         # Django admin config
-├── tests/           # Automated tests
-└── README.md        # Purpose and main functions
-```
+## Demo Accounts (Created by `seed_demo_data`)
 
-**Rule:** if you are looking for a business rule, the answer is always that module's `services.py`.
+Password for all demo accounts below is **`demo1234`** (for local testing only—do not seed demo accounts on a live production database):
 
-## Make Commands
-
-| Command | What it does |
-|---|---|
-| `make up` | Start Docker containers |
-| `make down` | Stop containers |
-| `make migrate` | Run database migrations |
-| `make test` | Run all tests |
-| `make shell` | Django shell |
-| `make seed` | Load demo data |
-| `make check` | Django system check |
-
-## Documentation
-
-- `docs/ARCHITECTURE.md` — System design and module map
-- `docs/BUSINESS_RULES.md` — All lending, fine, and payment rules
-- `docs/DATA_MODEL.md` — Database tables and relationships
-- `docs/DECISIONS.md` — Locked architectural decisions
-- `docs/CONTRIBUTING.md` — How to add a feature
-- `docs/LEARNING_NOTES.md` — Developer's understanding notes
-- `docs/PROGRESS_LOG.md` — Daily build log
-
-## Demo Logins (after seeding)
-
-| Role | Email | Password |
+| Role / Type | Login ID | Permissions / Access |
 |---|---|---|
-| Admin | admin@library.com | (set during createsuperuser) |
-| Librarian | librarian@library.com | demo1234 |
-| Clerk | clerk@library.com | demo1234 |
-| Student Member | student@example.com | demo1234 |
+| **Admin** | `admin@library.com` | Full system access, settings, rules, staff & roles |
+| **Librarian** | `librarian@library.com` | Catalog, inventory, circulation, members, holds, fines, reading room |
+| **Circulation Clerk** | `clerk@library.com` | Issue/return/renew, members, reading room, fine collection |
+| **Cataloguer** | `cataloguer@library.com` | Add/edit books, authors, categories, physical copies & labels |
+| **Accountant** | `accountant@library.com` | Collect/waive fines, verify manual UPI, refund deposits |
+| **Auditor** | `auditor@library.com` | Read-only audit log, member/fine views, reports |
+| **Student Member** | `student@example.com` or `MEM-0001` | Member self-service portal |
+| **Employee Member** | `employee@example.com` or `MEM-0002` | Member self-service portal |
+| **Outsider Member** | `outsider@example.com` or `MEM-0003` | Member self-service portal |
 
-## License
+---
 
-(To be decided)
+## Environment Variables (`.env`)
+
+| Variable | Description | Example |
+|---|---|---|
+| `DJANGO_SETTINGS_MODULE` | `config.settings.dev` (local) or `config.settings.prod` (live) | `config.settings.prod` |
+| `SECRET_KEY` | Long random key (50+ characters in production) | *(generate via Django)* |
+| `DEBUG` | `True` locally, `False` in production | `False` |
+| `ALLOWED_HOSTS` | Comma-separated hostnames | `your-app.onrender.com` |
+| `CSRF_TRUSTED_ORIGINS` | Comma-separated HTTPS origins (required in prod) | `https://your-app.onrender.com` |
+| `DATABASE_URL` | PostgreSQL URL (omit locally to use SQLite) | `postgres://user:pass@host:5432/db` |
+| `EMAIL_BACKEND` | `console.EmailBackend` (dev) or `smtp.EmailBackend` | `django.core.mail.backends.smtp.EmailBackend` |
+| `EMAIL_HOST` | SMTP server (e.g., SendGrid) | `smtp.sendgrid.net` |
+| `EMAIL_PORT` | SMTP TLS port | `587` |
+| `EMAIL_USE_TLS` | Enable TLS | `True` |
+| `EMAIL_HOST_USER` | SMTP username (`apikey` for SendGrid) | `apikey` |
+| `EMAIL_HOST_PASSWORD` | SMTP password / SendGrid API key | `SG....` |
+| `DEFAULT_FROM_EMAIL` | Verified sender email address | `library@example.com` |
+| `TZ` | Application timezone | `Asia/Kolkata` |
+
+---
+
+## Nightly Maintenance Job
+
+Run once daily via cron / Render Cron Job / Windows Task Scheduler:
+
+```bash
+python manage.py nightly_jobs
+```
+
+This expires overdue memberships (`valid_until < today`), expires unclaimed ready holds and notifies the next member in queue, auto-marks severely overdue books as lost, and sends deduplicated `DUE_SOON` and `OVERDUE` email reminders.
+
+---
+
+## Running Tests & Quality Checks
+
+```bash
+# Run full test suite with coverage report
+pytest -v --cov=apps --cov-report=term-missing --cov-fail-under=80
+
+# Verify no pending migrations or production security warnings
+python manage.py makemigrations --check --dry-run
+DJANGO_SETTINGS_MODULE=config.settings.prod python manage.py check --deploy --fail-level WARNING
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs these checks automatically against PostgreSQL 16 on every push and pull request to `main`.
+
+---
+
+## Project Layout
+
+```text
+Codebase/
+├── config/                  # Django settings (base, dev, prod), root URLs, WSGI
+├── apps/
+│   ├── accounts/            # Custom User, staff accounts, roles & permissions
+│   ├── core/                # Home dashboard, settings, seed & nightly commands
+│   ├── members/             # Registration, cards, policies, deposits, Member Portal
+│   ├── catalog/             # Books, authors, categories, HTMX catalog search
+│   ├── inventory/           # Physical copies, barcodes, labels, damage records
+│   ├── circulation/         # Loan rules, issue, return, renew, mark lost
+│   ├── reservations/        # FIFO book hold queue and pickup expiry
+│   ├── fines/               # Late/damage/lost fine logic & waivers
+│   ├── payments/            # Cash desk receipts, manual UPI, optional Razorpay
+│   ├── reading_room/        # Walk-in/member check-in, seat conflict check, receipts
+│   ├── notifications/       # Email templates & deduplicated delivery logs
+│   ├── reports/             # Live KPI metrics & formula-safe CSV exports
+│   └── audit/               # Append-only audit trail
+├── templates/               # Bootstrap 5 + HTMX templates
+├── static/                  # Custom CSS & JS
+├── Dockerfile               # Production container (WhiteNoise + Gunicorn)
+├── docker-compose.prod.yml  # PostgreSQL + Gunicorn stack
+└── .github/workflows/ci.yml # Automated CI checks
+```

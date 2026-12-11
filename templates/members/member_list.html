@@ -2,29 +2,45 @@
 {% block title %}Members — Library Management System{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2>Members</h2>
-    <a href="{% url 'members:member_register' %}" class="btn btn-primary">+ Register Member</a>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="mb-0">Registered Members ({{ total_count }})</h2>
+        <small class="text-muted">View Students, Employees, and Outsider Members, or create portal logins</small>
+    </div>
+    <a href="{% url 'members:member_register' %}" class="btn btn-primary mt-2 mt-md-0">+ Register Member</a>
 </div>
 
-<form method="get" class="row g-2 mb-3">
-    <div class="col-md-6">
-        <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Search by member no, name, or phone">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="btn-group">
+        <a href="{% url 'members:member_list' %}{% if q %}?q={{ q }}{% endif %}"
+           class="btn btn-sm btn-outline-primary {% if not member_type_filter %}active{% endif %}">All</a>
+        <a href="?member_type=STUDENT{% if q %}&q={{ q }}{% endif %}"
+           class="btn btn-sm btn-outline-primary {% if member_type_filter == 'STUDENT' %}active{% endif %}">Students</a>
+        <a href="?member_type=EMPLOYEE{% if q %}&q={{ q }}{% endif %}"
+           class="btn btn-sm btn-outline-primary {% if member_type_filter == 'EMPLOYEE' %}active{% endif %}">Employees</a>
+        <a href="?member_type=OUTSIDER{% if q %}&q={{ q }}{% endif %}"
+           class="btn btn-sm btn-outline-primary {% if member_type_filter == 'OUTSIDER' %}active{% endif %}">Outsiders</a>
     </div>
-    <div class="col-auto">
-        <button type="submit" class="btn btn-outline-primary">Search</button>
-    </div>
-</form>
 
-<table class="table table-striped align-middle">
+    <form method="get" class="d-flex gap-2">
+        {% if member_type_filter %}<input type="hidden" name="member_type" value="{{ member_type_filter }}">{% endif %}
+        <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" style="min-width: 260px;"
+               placeholder="Search member no, name, phone, email">
+        <button type="submit" class="btn btn-sm btn-outline-primary">Search</button>
+    </form>
+</div>
+
+<div class="card"><div class="card-body p-0"><div class="table-responsive">
+<table class="table table-hover align-middle mb-0">
     <thead>
         <tr>
             <th>Member No</th>
             <th>Name</th>
             <th>Type</th>
-            <th>Phone</th>
+            <th>Phone / Email</th>
             <th>Status</th>
             <th>Valid Until</th>
+            <th>Portal Login</th>
             <th>Deposit Held</th>
             <th></th>
         </tr>
@@ -33,17 +49,28 @@
         {% for m in members %}
         <tr>
             <td><code>{{ m.member_no }}</code></td>
-            <td>{{ m.full_name }}</td>
-            <td>{{ m.get_member_type_display }}</td>
-            <td>{{ m.phone }}</td>
+            <td><strong>{{ m.full_name }}</strong></td>
+            <td><span class="badge bg-info text-dark">{{ m.get_member_type_display }}</span></td>
+            <td>
+                {{ m.phone }}
+                {% if m.email %}<br><small class="text-muted">{{ m.email }}</small>{% endif %}
+            </td>
             <td><span class="badge bg-{% if m.status == 'ACTIVE' %}success{% else %}secondary{% endif %}">{{ m.status }}</span></td>
             <td>{{ m.valid_until|default:"No expiry" }}</td>
-            <td>₹{{ m.deposit_paid }} ({{ m.deposit_status }})</td>
+            <td>
+                {% if m.user %}
+                    <span class="badge bg-success">Enabled</span>
+                {% else %}
+                    <span class="badge bg-light text-dark border">None</span>
+                {% endif %}
+            </td>
+            <td>₹{{ m.deposit_paid }} <small class="text-muted">({{ m.deposit_status }})</small></td>
             <td><a href="{% url 'members:member_detail' m.pk %}" class="btn btn-sm btn-outline-primary">View</a></td>
         </tr>
         {% empty %}
-        <tr><td colspan="8" class="text-muted text-center">No members found.</td></tr>
+        <tr><td colspan="9" class="text-muted text-center py-3">No members found.</td></tr>
         {% endfor %}
     </tbody>
 </table>
+</div></div></div>
 {% endblock %}

@@ -8,12 +8,13 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from apps.accounts.permissions import require_permission_check
+from apps.accounts.permissions import is_library_staff, require_permission_check
 from apps.audit.services import get_client_ip, record as audit_record
 from apps.circulation.models import Loan
 from apps.core import permissions as core_permissions
 from apps.fines import services as fine_services
 from apps.fines.models import Fine
+from apps.payments.gateways import RazorpayGateway
 from apps.payments.models import Payment
 from apps.reservations.models import Reservation
 
@@ -24,19 +25,52 @@ from .forms import (
     OutsiderRenewForm,
     StudentRevalidateForm,
 )
-from .models import Member, MemberTypePolicy
+from .models import Member, MemberType, MemberTypePolicy
 
 
 @require_permission_check(permissions.can_view_members)
 def member_list_view(request):
-    """Search and list registered members."""
+    """Search, filter, and list registered members."""
     q = request.GET.get("q", "").strip()
-    members = Member.objects.all()
+    member_type = request.GET.get("member_type", "").strip()
+    members = Member.objects.select_related("user").all()
+    if member_type in (MemberType.STUDENT, MemberType.EMPLOYEE, MemberType.OUTSIDER):
+        members = members.filter(member_type=member_type)
     if q:
         members = members.filter(
-            Q(member_no__icontains=q) | Q(full_name__icontains=q) | Q(phone__icontains=q)
+            Q(member_no__icontains=q)
+            | Q(full_name__icontains=q)
+            | Q(phone__icontains=q)
+            | Q(email__icontains=q)
         )
-    return render(request, "members/member_list.html", {"members": members[:100], "q": q})
+    return render(
+        request,
+        "members/member_list.html",
+        {
+            "members": members[:150],
+            "q": q,
+            "member_type_filter": member_type,
+            "total_count": Member.objects.count(),
+        },
+    )
+
+
+@require_permission_check(is_library_staff)
+def member_picker_view(request):
+    """HTMX partial returning matching members for Circulation or Reading Room forms."""
+    q = request.GET.get("q", "").strip()
+    target_input = request.GET.get("target", "id_member_no")
+    members = Member.objects.all()
+    if q:
+        query = Q(member_no__icontains=q) | Q(full_name__icontains=q) | Q(phone__icontains=q) | Q(email__icontains=q)
+        if q.isdigit():
+            query |= Q(member_no__iexact=f"MEM-{int(q):04d}")
+        members = members.filter(query)
+    return render(
+        request,
+        "members/_member_picker_results.html",
+        {"members": members[:20], "target_input": target_input},
+    )
 
 
 @require_permission_check(permissions.can_manage_members)
@@ -69,7 +103,23 @@ def member_register_view(request):
                     "accounts/staff_temp_password.html",
                     {
                         "staff_user": member.user,
+                        "member": member,
                         "temp_password": temp_pw,
+                        "back_url": reverse("members:member_detail", args=[member.pk]),
+                        "back_label": f"View {member.member_no} Profile",
+                    },
+                )
+            if member.user is not None:
+                from apps.accounts.services import build_set_password_link
+
+                link = build_set_password_link(member.user, request=request)
+                return render(
+                    request,
+                    "accounts/staff_temp_password.html",
+                    {
+                        "staff_user": member.user,
+                        "member": member,
+                        "set_password_link": link,
                         "back_url": reverse("members:member_detail", args=[member.pk]),
                         "back_label": f"View {member.member_no} Profile",
                     },
@@ -89,10 +139,10 @@ def member_register_view(request):
 @require_permission_check(permissions.can_view_members)
 def member_detail_view(request, pk):
     """View member profile, active loans, fines, holds, payments, and actions."""
-    member = get_object_or_404(Member, pk=pk)
+    member = get_object_or_404(Member.objects.select_related("user"), pk=pk)
     loans = Loan.objects.filter(member=member).select_related("copy", "book")[:20]
-    fines = Fine.objects.filter(member=member)[:20]
-    payments = Payment.objects.filter(member=member).order_by("-created_at")[:20]
+    fines = Fine.objects.filter(member=member).select_related("loan", "loan__book")[:20]
+    payments = Payment.objects.filter(member=member).select_related("fine", "received_by").order_by("-created_at")[:20]
     unpaid_total = fine_services.get_member_unpaid_total(member)
     return render(
         request,
@@ -179,6 +229,37 @@ def member_close_view(request, pk):
     return redirect("members:member_detail", pk=member.pk)
 
 
+@require_POST
+@require_permission_check(permissions.can_manage_members)
+def member_portal_access_view(request, pk):
+    """Create a portal login or issue a one-time temp password / set-password link."""
+    member = get_object_or_404(Member, pk=pk)
+    use_email_link = request.POST.get("mode") == "link"
+    try:
+        temp_pw, link = services.provision_member_portal_login(
+            member,
+            actor=request.user,
+            use_email_link=use_email_link,
+            request=request,
+            ip_address=get_client_ip(request),
+        )
+        return render(
+            request,
+            "accounts/staff_temp_password.html",
+            {
+                "staff_user": member.user,
+                "member": member,
+                "temp_password": temp_pw,
+                "set_password_link": link,
+                "back_url": reverse("members:member_detail", args=[member.pk]),
+                "back_label": f"Back to {member.member_no}",
+            },
+        )
+    except services.MemberError as exc:
+        messages.error(request, str(exc))
+    return redirect("members:member_detail", pk=member.pk)
+
+
 @login_required
 def member_portal_view(request):
     """Self-service portal: members only ever see their OWN loans, holds, fines, receipts."""
@@ -205,6 +286,7 @@ def member_portal_view(request):
             "holds": holds,
             "fines": fines,
             "receipts": receipts,
+            "razorpay_configured": RazorpayGateway().is_configured(),
         },
     )
 

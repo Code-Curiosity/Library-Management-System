@@ -19,6 +19,36 @@ from .forms import IssueBookForm, LoanRuleForm, ReturnBookForm
 from .models import Loan, LoanRule
 
 
+def _resolve_member(raw_value):
+    """Resolve a member by full card number (case-insensitive) or numeric shorthand like '1'."""
+    cleaned = (raw_value or "").strip()
+    if not cleaned:
+        return None
+    member = Member.objects.filter(member_no__iexact=cleaned).first()
+    if member is not None:
+        return member
+    if cleaned.isdigit():
+        return Member.objects.filter(member_no__iexact=f"MEM-{int(cleaned):04d}").first()
+    if cleaned.upper().startswith("MEM-") and cleaned[4:].isdigit():
+        return Member.objects.filter(member_no__iexact=f"MEM-{int(cleaned[4:]):04d}").first()
+    return None
+
+
+def _resolve_copy(raw_value):
+    """Resolve a copy by barcode (case-insensitive) or numeric shorthand like '10'."""
+    cleaned = (raw_value or "").strip()
+    if not cleaned:
+        return None
+    copy = BookCopy.objects.filter(barcode__iexact=cleaned).first()
+    if copy is not None:
+        return copy
+    if cleaned.isdigit():
+        return BookCopy.objects.filter(barcode__iexact=f"LIB-{int(cleaned):06d}").first()
+    if cleaned.upper().startswith("LIB-") and cleaned[4:].isdigit():
+        return BookCopy.objects.filter(barcode__iexact=f"LIB-{int(cleaned[4:]):06d}").first()
+    return None
+
+
 @require_permission_check(permissions.can_issue_book)
 def issue_view(request):
     """Desk screen: scan member card and copy barcode to issue a loan."""
@@ -29,8 +59,8 @@ def issue_view(request):
     form = IssueBookForm(request.POST or None, initial=initial)
     issued_loan = None
     if request.method == "POST" and form.is_valid():
-        member = Member.objects.filter(member_no=form.cleaned_data["member_no"].strip()).first()
-        copy = BookCopy.objects.filter(barcode=form.cleaned_data["barcode"].strip()).first()
+        member = _resolve_member(form.cleaned_data["member_no"])
+        copy = _resolve_copy(form.cleaned_data["barcode"])
         if member is None:
             form.add_error("member_no", "Member number not found.")
         elif copy is None:

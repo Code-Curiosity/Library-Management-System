@@ -142,20 +142,21 @@ def register_member(
     else:
         valid_until = today + timedelta(days=policy.validity_days)
 
+    member_no = _next_member_no()
     portal_user = None
     temp_password = None
     clean_email = (email or "").strip().lower()
     if create_portal_account:
-        if not clean_email:
-            raise MemberError("An email address is required to create a portal login.")
-        if User.objects.filter(email=clean_email).exists():
-            raise MemberError(f"A portal account with email '{clean_email}' already exists.")
+        # Members without an email get an internal login identifier and log in via Member Number
+        login_email = clean_email or f"{member_no.lower()}@member.local"
+        if User.objects.filter(email=login_email).exists():
+            raise MemberError(f"A portal account with email '{login_email}' already exists.")
         name_parts = full_name.strip().split(None, 1)
         first_name = name_parts[0]
         last_name = name_parts[1] if len(name_parts) > 1 else ""
-        if send_invite:
+        if send_invite and clean_email:
             portal_user = User.objects.create_user(
-                email=clean_email,
+                email=login_email,
                 password=None,
                 first_name=first_name,
                 last_name=last_name,
@@ -168,7 +169,7 @@ def register_member(
 
             temp_password = get_random_string(12)
             portal_user = User.objects.create_user(
-                email=clean_email,
+                email=login_email,
                 password=temp_password,
                 first_name=first_name,
                 last_name=last_name,
@@ -178,7 +179,7 @@ def register_member(
 
     deposit = policy.deposit_amount
     member = Member.objects.create(
-        member_no=_next_member_no(),
+        member_no=member_no,
         user=portal_user,
         member_type=member_type,
         full_name=full_name.strip(),
@@ -387,3 +388,61 @@ def close_member(member, *, actor, refund_mode=Payment.Mode.CASH, ip_address="")
         ip_address=ip_address,
     )
     return refund_amount
+
+
+
+@transaction.atomic
+def provision_member_portal_login(
+    member,
+    *,
+    actor,
+    use_email_link=False,
+    request=None,
+    ip_address="",
+):
+    """
+    Create a portal login for an existing Member (even without email)
+    or reset an existing member's portal password.
+
+    Returns (temp_password_or_None, set_password_link_or_None).
+    """
+    if member.status == Member.Status.CLOSED:
+        raise MemberError("Cannot create or reset login for a Closed membership.")
+
+    clean_email = (member.email or "").strip().lower()
+    login_email = clean_email or f"{member.member_no.lower()}@member.local"
+
+    if member.user is None:
+        if User.objects.filter(email=login_email).exists():
+            raise MemberError(f"A portal account with email '{login_email}' already exists.")
+        name_parts = member.full_name.strip().split(None, 1)
+        first_name = name_parts[0]
+        last_name = name_parts[1] if len(name_parts) > 1 else ""
+        member.user = User.objects.create_user(
+            email=login_email,
+            password=None,
+            first_name=first_name,
+            last_name=last_name,
+            phone=member.phone,
+            must_change_password=True,
+        )
+        member.save(update_fields=["user", "updated_at"])
+
+    temp_password = None
+    set_password_link = None
+    if use_email_link and clean_email:
+        member.user.must_change_password = True
+        member.user.save(update_fields=["must_change_password"])
+        set_password_link = account_services.send_set_password_email(member.user, request=request)
+    else:
+        temp_password = account_services.generate_temp_password(member.user)
+
+    audit_services.record(
+        actor=actor,
+        action="MEMBER_PORTAL_ACCESS",
+        entity_type="Member",
+        entity_id=member.pk,
+        summary=f"Issued portal credentials for {member.member_no}",
+        ip_address=ip_address,
+    )
+    return temp_password, set_password_link

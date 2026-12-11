@@ -141,3 +141,23 @@ def test_permissions_block_non_admin_from_staff_list(client):
 
     response = client.get(reverse("accounts:staff_list"))
     assert response.status_code == 403
+
+
+@pytest.mark.django_db
+def test_login_prevents_open_redirect_to_external_domain(client):
+    User.objects.create_user(email="safe@library.com", password="SafePass123!")
+
+    evil_resp = client.post(
+        f"{reverse('accounts:login')}?next=https://evil.example/phish",
+        {"email": "safe@library.com", "password": "SafePass123!"},
+    )
+    assert evil_resp.status_code == 302
+    assert evil_resp.url == reverse("home")
+
+    client.post(reverse("accounts:logout"))
+    safe_resp = client.post(
+        f"{reverse('accounts:login')}?next=/catalog/",
+        {"email": "safe@library.com", "password": "SafePass123!"},
+    )
+    assert safe_resp.status_code == 302
+    assert safe_resp.url == "/catalog/"

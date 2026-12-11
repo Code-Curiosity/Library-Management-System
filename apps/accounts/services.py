@@ -47,9 +47,22 @@ def clear_failed_logins(email, ip_address):
 
 
 def authenticate_user(request, email, password):
-    """Authenticate a user by email while enforcing failed-login rate limiting."""
+    """Authenticate a user by email or Member Number while enforcing rate limiting."""
+    from apps.members.models import Member
+
     ip_address = request.META.get("REMOTE_ADDR", "unknown")
-    clean_email = email.strip().lower()
+    identifier = (email or "").strip()
+    clean_email = identifier.lower()
+
+    # Allow members without an email (or preferring card no) to log in with MEM-XXXX
+    if "@" not in identifier and identifier:
+        member = (
+            Member.objects.select_related("user")
+            .filter(member_no__iexact=identifier, user__isnull=False)
+            .first()
+        )
+        if member is not None:
+            clean_email = member.user.email.lower()
 
     if is_login_rate_limited(clean_email, ip_address):
         raise AccountError(
@@ -59,7 +72,7 @@ def authenticate_user(request, email, password):
     user = authenticate(request, username=clean_email, password=password)
     if user is None:
         record_failed_login(clean_email, ip_address)
-        raise AccountError("Invalid email or password, or your account is deactivated.")
+        raise AccountError("Invalid login ID or password, or your account is deactivated.")
 
     clear_failed_logins(clean_email, ip_address)
     return user
@@ -157,12 +170,17 @@ def toggle_staff_active(user, acting_user):
     return user
 
 
-def send_set_password_email(user, request=None):
-    """Email an expiring one-time link so the user can set their own password."""
+def build_set_password_link(user, request=None):
+    """Build a one-time expiring set-password URL for the given user."""
     uid = urlsafe_base64_encode(force_bytes(user.pk))
     token = default_token_generator.make_token(user)
     path = reverse("accounts:set_password_confirm", kwargs={"uidb64": uid, "token": token})
-    link = request.build_absolute_uri(path) if request else path
+    return request.build_absolute_uri(path) if request else path
+
+
+def send_set_password_email(user, request=None):
+    """Email an expiring one-time link so the user can set their own password."""
+    link = build_set_password_link(user, request=request)
 
     subject = "Set your Library Management System password"
     message = (
@@ -177,6 +195,7 @@ def send_set_password_email(user, request=None):
         recipient_list=[user.email],
         fail_silently=False,
     )
+    return link
 
 
 def get_user_from_token(uidb64, token):

@@ -29,17 +29,34 @@ def reports_home_view(request):
     )
 
 
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _safe_csv_cell(value):
+    """Neutralize spreadsheet formula-injection characters when exporting CSV cells."""
+    if value is None:
+        return ""
+    text = str(value)
+    if text and text[0] in _CSV_FORMULA_PREFIXES:
+        return "'" + text
+    return text
+
+
+def _write_csv_row(writer, row):
+    writer.writerow([_safe_csv_cell(cell) for cell in row])
+
+
 @require_permission_check(permissions.can_view_reports)
 def export_csv_view(request, report_name):
     """Stream CSV downloads for overdue, collections, members, or inventory."""
-    response = HttpResponse(content_type="text/csv")
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="{report_name}.csv"'
     writer = csv.writer(response)
 
     if report_name == "overdue":
-        writer.writerow(["Loan ID", "Member No", "Member Name", "Barcode", "Title", "Due Date"])
-        for loan in services.get_overdue_loans():
-            writer.writerow([
+        _write_csv_row(writer, ["Loan ID", "Member No", "Member Name", "Barcode", "Title", "Due Date"])
+        for loan in services.get_overdue_loans().iterator(chunk_size=500):
+            _write_csv_row(writer, [
                 loan.pk,
                 loan.member.member_no,
                 loan.member.full_name,
@@ -48,9 +65,10 @@ def export_csv_view(request, report_name):
                 loan.due_date,
             ])
     elif report_name == "collections":
-        writer.writerow(["Receipt No", "Paid At", "Member No", "Purpose", "Mode", "Amount", "Received By"])
-        for p in Payment.objects.filter(status=Payment.Status.SUCCESS).select_related("member", "received_by"):
-            writer.writerow([
+        _write_csv_row(writer, ["Receipt No", "Paid At", "Member No", "Purpose", "Mode", "Amount", "Received By"])
+        qs = Payment.objects.filter(status=Payment.Status.SUCCESS).select_related("member", "received_by")
+        for p in qs.iterator(chunk_size=500):
+            _write_csv_row(writer, [
                 p.receipt_no,
                 p.paid_at,
                 p.member.member_no if p.member else "Walk-in",
@@ -60,9 +78,9 @@ def export_csv_view(request, report_name):
                 p.received_by.email if p.received_by else "Online",
             ])
     elif report_name == "members":
-        writer.writerow(["Member No", "Type", "Name", "Phone", "Status", "Valid Until", "Deposit Held"])
-        for m in Member.objects.all():
-            writer.writerow([
+        _write_csv_row(writer, ["Member No", "Type", "Name", "Phone", "Status", "Valid Until", "Deposit Held"])
+        for m in Member.objects.iterator(chunk_size=500):
+            _write_csv_row(writer, [
                 m.member_no,
                 m.member_type,
                 m.full_name,
@@ -72,9 +90,10 @@ def export_csv_view(request, report_name):
                 m.deposit_paid,
             ])
     elif report_name == "inventory":
-        writer.writerow(["Barcode", "Title", "Item Type", "Shelf", "Status", "Condition"])
-        for c in BookCopy.objects.select_related("book").filter(is_active=True):
-            writer.writerow([
+        _write_csv_row(writer, ["Barcode", "Title", "Item Type", "Shelf", "Status", "Condition"])
+        qs = BookCopy.objects.select_related("book").filter(is_active=True)
+        for c in qs.iterator(chunk_size=500):
+            _write_csv_row(writer, [
                 c.barcode,
                 c.book.title,
                 c.book.item_type,

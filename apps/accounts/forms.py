@@ -6,10 +6,13 @@ from django.contrib.auth.password_validation import validate_password
 
 
 class LoginForm(forms.Form):
-    """Email and password login form."""
+    """Login form accepting email address or Member Number (e.g. MEM-0001)."""
 
-    email = forms.EmailField(
-        widget=forms.EmailInput(attrs={"class": "form-control", "autofocus": True})
+    email = forms.CharField(
+        label="Email or Member Number",
+        widget=forms.TextInput(
+            attrs={"class": "form-control", "placeholder": "email@example.com or MEM-0001", "autofocus": True}
+        ),
     )
     password = forms.CharField(
         widget=forms.PasswordInput(attrs={"class": "form-control"})

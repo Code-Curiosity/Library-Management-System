@@ -62,6 +62,32 @@
             </a>
         </div>
         {% endif %}
+        {% if user.is_superuser or perms.catalog.manage_catalog %}
+        <div class="col-6 col-md-3">
+            <a href="{% url 'catalog:book_create' %}" class="card quick-action-card p-3 border-dark">
+                <div class="d-flex align-items-center">
+                    <div class="fs-2 text-dark me-3"><i class="bi bi-journal-plus"></i></div>
+                    <div>
+                        <div class="fw-semibold">Add Book</div>
+                        <small class="text-muted">Catalog &amp; barcodes</small>
+                    </div>
+                </div>
+            </a>
+        </div>
+        {% endif %}
+        {% if user.is_superuser or perms.inventory.manage_inventory or perms.catalog.manage_catalog %}
+        <div class="col-6 col-md-3">
+            <a href="{% url 'inventory:copy_list' %}" class="card quick-action-card p-3">
+                <div class="d-flex align-items-center">
+                    <div class="fs-2 text-primary me-3"><i class="bi bi-upc-scan"></i></div>
+                    <div>
+                        <div class="fw-semibold">Copies &amp; Barcodes</div>
+                        <small class="text-muted">Check stock &amp; labels</small>
+                    </div>
+                </div>
+            </a>
+        </div>
+        {% endif %}
     </div>
 
     <!-- Live KPI Cards -->
@@ -97,9 +123,9 @@
             </a>
         </div>
         <div class="col-6 col-md-3">
-            <a href="{% url 'payments:payment_list' %}?period=today&mode=online" class="card kpi-card p-3">
-                <div class="text-muted small">Online Collected Today</div>
-                <div class="fs-2 fw-bold text-success">₹{{ metrics.online_today|floatformat:2 }}</div>
+            <a href="{% url 'members:member_list' %}" class="card kpi-card p-3">
+                <div class="text-muted small">Active Registered Members</div>
+                <div class="fs-2 fw-bold text-primary">{{ metrics.active_members_count }}</div>
             </a>
         </div>
         <div class="col-6 col-md-3">

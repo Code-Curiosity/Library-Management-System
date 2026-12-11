@@ -8,6 +8,9 @@
         <small class="text-muted">Search physical barcodes, check which copies are free to borrow or read, and jump straight to Issue or Return</small>
     </div>
     <div class="d-flex gap-2 mt-2 mt-md-0">
+        {% if user.is_superuser or perms.catalog.manage_catalog %}
+            <a href="{% url 'catalog:book_create' %}" class="btn btn-sm btn-primary">+ Add Book</a>
+        {% endif %}
         <a href="?status=AVAILABLE" class="btn btn-sm btn-outline-success">Available Only</a>
         <a href="?status=ISSUED" class="btn btn-sm btn-outline-primary">Currently Issued</a>
         <a href="{% url 'inventory:copy_list' %}" class="btn btn-sm btn-outline-secondary">All</a>

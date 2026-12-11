@@ -22,6 +22,7 @@
                     <div class="mb-3">
                         <label class="form-label fw-medium" for="{{ form.member_no.id_for_label }}">1. {{ form.member_no.label }}</label>
                         {{ form.member_no }}
+                        <div class="form-text">Enter card number (e.g. <code>MEM-0001</code> or <code>1</code>) or pick a member on the right.</div>
                         {{ form.member_no.errors }}
                     </div>
                     <div class="mb-4">
@@ -45,6 +46,23 @@
     </div>
 
     <div class="col-lg-6">
+        <div class="card mb-4">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span class="fw-semibold"><i class="bi bi-person-badge me-1 text-primary"></i>Members</span>
+                <a href="{% url 'members:member_list' %}" class="small text-decoration-none">All Members</a>
+            </div>
+            <div class="card-body pb-2">
+                <input type="text"
+                       name="q"
+                       class="form-control form-control-sm mb-2"
+                       placeholder="Search member by number (1, MEM-0001), name, or phone..."
+                       hx-get="{% url 'members:member_picker' %}?target={{ form.member_no.id_for_label }}"
+                       hx-trigger="load, keyup changed delay:250ms"
+                       hx-target="#issue-member-picker">
+            </div>
+            <div id="issue-member-picker" style="max-height: 220px; overflow-y: auto;"></div>
+        </div>
+
         <div class="card">
             <div class="card-header bg-white d-flex justify-content-between align-items-center">
                 <span class="fw-semibold"><i class="bi bi-upc-scan me-1 text-success"></i>Available Barcodes</span>
@@ -59,7 +77,7 @@
                        hx-trigger="load, keyup changed delay:250ms"
                        hx-target="#issue-copy-picker">
             </div>
-            <div id="issue-copy-picker" style="max-height: 360px; overflow-y: auto;"></div>
+            <div id="issue-copy-picker" style="max-height: 260px; overflow-y: auto;"></div>
         </div>
     </div>
 </div>

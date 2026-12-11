@@ -1,14 +1,17 @@
 """Thin views for catalog: public/staff search, book details, authors, categories."""
 
 from django.contrib import messages
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
 from apps.accounts.permissions import require_permission_check
 from apps.audit.services import get_client_ip
 from apps.circulation.models import LoanRule
+from apps.inventory import services as inventory_services
 
 from . import permissions, services
-from .forms import AuthorForm, BookForm, CategoryForm
+from .forms import AuthorForm, BookCreateForm, BookForm, CategoryForm
 from .models import Author, Book, Category, ItemType
 
 
@@ -82,17 +85,37 @@ def book_detail_view(request, pk):
 
 @require_permission_check(permissions.can_manage_catalog)
 def book_create_view(request):
-    form = BookForm(request.POST or None)
+    form = BookCreateForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data.copy()
         authors = data.pop("authors")
-        book = services.create_or_update_book(
-            **data,
-            authors_list=authors,
-            actor=request.user,
-            ip_address=get_client_ip(request),
-        )
-        messages.success(request, f"Added '{book.title}'.")
+        initial_copies = data.pop("initial_copies") or 0
+        shelf_location = data.pop("shelf_location") or ""
+        with transaction.atomic():
+            book = services.create_or_update_book(
+                **data,
+                authors_list=authors,
+                actor=request.user,
+                ip_address=get_client_ip(request),
+            )
+            created_copies = []
+            if initial_copies > 0:
+                created_copies = inventory_services.add_copies(
+                    book=book,
+                    quantity=initial_copies,
+                    shelf_location=shelf_location,
+                    acquired_on=timezone.localdate(),
+                    actor=request.user,
+                    ip_address=get_client_ip(request),
+                )
+        if created_copies:
+            barcodes = ", ".join(c.barcode for c in created_copies)
+            messages.success(
+                request,
+                f"Added '{book.title}' with {len(created_copies)} copy/copies ({barcodes}).",
+            )
+        else:
+            messages.success(request, f"Added '{book.title}'.")
         return redirect("catalog:book_detail", pk=book.pk)
     return render(request, "catalog/book_form.html", {"form": form, "is_create": True})
 
@@ -114,7 +137,7 @@ def book_edit_view(request, pk):
         "publication_year": book.publication_year,
         "description": book.description,
     }
-    form = BookForm(request.POST or None, initial=initial)
+    form = BookForm(request.POST or None, initial=initial, book_pk=book.pk)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data.copy()
         authors = data.pop("authors")

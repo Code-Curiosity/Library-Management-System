@@ -17,9 +17,20 @@ from .models import Reservation
 
 @require_permission_check(permissions.can_manage_reservations)
 def reservation_list_view(request):
-    holds = Reservation.objects.select_related("book", "member", "copy").order_by("-created_at")[:100]
+    holds = list(Reservation.objects.select_related("book", "member", "copy").order_by("-created_at")[:100])
+    positions = {}
+    book_counts = {}
+    waiting_rows = (
+        Reservation.objects.filter(status=Reservation.Status.WAITING)
+        .order_by("created_at")
+        .values_list("id", "book_id")
+    )
+    for hold_id, book_id in waiting_rows:
+        pos = book_counts.get(book_id, 0) + 1
+        book_counts[book_id] = pos
+        positions[hold_id] = pos
     for h in holds:
-        h.queue_pos = services.get_queue_position(h)
+        h.queue_pos = positions.get(h.pk)
     return render(request, "reservations/reservation_list.html", {"holds": holds})
 
 

@@ -55,6 +55,7 @@ def get_dashboard_metrics():
         check_in__gte=day_start, check_in__lt=day_end
     ).count()
     active_reading_visitors = ReadingSession.objects.filter(check_out__isnull=True).count()
+    active_members_count = Member.objects.filter(status=Member.Status.ACTIVE).count()
 
     return {
         "issued_today": issued_today,
@@ -65,6 +66,7 @@ def get_dashboard_metrics():
         "online_today": online_today,
         "reading_room_today": reading_room_today,
         "active_reading_visitors": active_reading_visitors,
+        "active_members_count": active_members_count,
     }
 
 

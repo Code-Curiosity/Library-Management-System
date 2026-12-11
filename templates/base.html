@@ -45,6 +45,14 @@
                                     </a>
                                 </li>
                             {% endif %}
+                            {% if user.is_superuser or perms.members.view_members or perms.members.manage_members %}
+                                <li class="nav-item">
+                                    <a class="nav-link {% if request.resolver_match.app_name == 'members' %}active{% endif %}"
+                                       href="{% url 'members:member_list' %}">
+                                        <i class="bi bi-people me-1"></i>Members
+                                    </a>
+                                </li>
+                            {% endif %}
 
                             <li class="nav-item dropdown">
                                 <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
@@ -52,6 +60,12 @@
                                 </a>
                                 <ul class="dropdown-menu">
                                     <li><a class="dropdown-item" href="{% url 'inventory:copy_list' %}"><i class="bi bi-upc-scan me-1"></i>Barcodes &amp; Copies</a></li>
+                                    {% if user.is_superuser or perms.catalog.manage_catalog %}
+                                        <li><a class="dropdown-item" href="{% url 'catalog:book_create' %}"><i class="bi bi-journal-plus me-1"></i>Add Book &amp; Copies</a></li>
+                                        <li><a class="dropdown-item" href="{% url 'catalog:author_create' %}">Add Author</a></li>
+                                        <li><a class="dropdown-item" href="{% url 'catalog:category_create' %}">Add Category</a></li>
+                                        <li><hr class="dropdown-divider"></li>
+                                    {% endif %}
                                     {% if user.is_superuser or perms.circulation.issue_book %}
                                         <li><a class="dropdown-item" href="{% url 'circulation:loan_list' %}">All Loans</a></li>
                                     {% endif %}
@@ -110,6 +124,12 @@
                                     {% endif %}
                                     {% if user.is_superuser or perms.audit.view_audit_log %}
                                         <li><a class="dropdown-item" href="{% url 'audit:audit_list' %}">Audit Log</a></li>
+                                    {% endif %}
+                                    {% if user.is_superuser or perms.catalog.manage_catalog %}
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li><a class="dropdown-item" href="{% url 'catalog:book_create' %}">Add Book &amp; Copies</a></li>
+                                        <li><a class="dropdown-item" href="{% url 'catalog:author_create' %}">Add Author</a></li>
+                                        <li><a class="dropdown-item" href="{% url 'catalog:category_create' %}">Add Category</a></li>
                                     {% endif %}
                                 </ul>
                             </li>

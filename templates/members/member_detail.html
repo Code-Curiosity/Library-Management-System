@@ -38,8 +38,34 @@
     <div class="col-md-6"><div class="card"><div class="card-body">
         <p class="mb-1"><strong>Valid From:</strong> {{ member.valid_from }} | <strong>Until:</strong> {{ member.valid_until|default:"No expiry" }}</p>
         <p class="mb-1"><strong>Deposit / Caution Money:</strong> ₹{{ member.deposit_paid }} ({{ member.deposit_status }})</p>
-        <p class="mb-1"><strong>Unpaid Fines:</strong> ₹{{ unpaid_total }}</p>
-        <p class="mb-0"><strong>Portal Login:</strong> {{ member.user.email|default:"None" }}</p>
+        <p class="mb-2"><strong>Unpaid Fines:</strong> ₹{{ unpaid_total }}</p>
+        <div class="border-top pt-2">
+            <strong>Portal Login:</strong>
+            {% if member.user %}
+                <span class="badge bg-success">Enabled</span>
+                <small class="text-muted ms-1">Login using <code>{{ member.member_no }}</code>{% if member.email %} or <code>{{ member.email }}</code>{% endif %}</small>
+            {% else %}
+                <span class="badge bg-secondary">Not created</span>
+            {% endif %}
+            {% if member.status != 'CLOSED' %}
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                <form method="post" action="{% url 'members:member_portal_access' member.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="mode" value="temp">
+                    <button class="btn btn-sm btn-outline-primary">
+                        {% if member.user %}Generate Temp Password{% else %}Create Portal Login (Temp Password){% endif %}
+                    </button>
+                </form>
+                {% if member.email %}
+                <form method="post" action="{% url 'members:member_portal_access' member.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="mode" value="link">
+                    <button class="btn btn-sm btn-outline-secondary">Send / Show Set-Password Link</button>
+                </form>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
     </div></div></div>
 </div>
 

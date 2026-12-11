@@ -72,8 +72,12 @@
                         <td><span class="badge bg-{% if f.status == 'PAID' %}success{% elif f.status == 'WAIVED' %}info{% else %}warning text-dark{% endif %}">{{ f.status }}</span></td>
                         <td>
                             {% if f.status == 'PENDING' %}
-                                <a href="{% url 'payments:online_start' f.pk %}" class="btn btn-sm btn-primary">Pay</a>
-                                <a href="{% url 'payments:manual_upi_submit' f.pk %}" class="btn btn-sm btn-outline-secondary">UPI Ref</a>
+                                {% if razorpay_configured %}
+                                    <a href="{% url 'payments:online_start' f.pk %}" class="btn btn-sm btn-primary">Pay Online</a>
+                                {% else %}
+                                    <span class="small text-muted d-block">Pay at library desk</span>
+                                {% endif %}
+                                <a href="{% url 'payments:manual_upi_submit' f.pk %}" class="btn btn-sm btn-outline-secondary">Submit UPI Ref</a>
                             {% endif %}
                         </td>
                     </tr>

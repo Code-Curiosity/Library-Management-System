@@ -71,12 +71,12 @@ class MemberRegisterForm(forms.Form):
     )
     create_portal_account = forms.BooleanField(
         required=False,
-        label="Create portal login account (requires email)",
+        label="Create portal login account (members without email can log in using their Member Number)",
     )
     send_invite = forms.BooleanField(
         required=False,
         initial=True,
-        label="Email one-time set-password link (uncheck for one-time temp password)",
+        label="Email one-time set-password link (uncheck or leave email blank for one-time temp password)",
     )
     confirm_payment = forms.BooleanField(
         required=False,

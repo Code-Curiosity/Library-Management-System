@@ -131,3 +131,61 @@ def test_register_view_requires_payment_confirmation_and_admin_policies(client):
     )
     assert resp_ok.status_code == 302
     assert client.get(reverse("members:policy_list")).status_code == 200
+
+
+
+@pytest.mark.django_db
+def test_member_without_email_can_get_portal_login_and_login_by_member_no(client):
+    admin = User.objects.create_superuser(email="admin@lib.com", password="Pass12345!")
+
+    # Register student WITHOUT email, with portal account checked
+    student, temp_pw = services.register_member(
+        member_type=MemberType.STUDENT,
+        full_name="No Email Student",
+        phone="9876511111",
+        email="",
+        created_by=admin,
+        create_portal_account=True,
+        send_invite=True,
+    )
+    assert student.user is not None
+    assert temp_pw is not None
+
+    # Log in using Member Number (MEM-XXXX) + temp password
+    resp = client.post(
+        reverse("accounts:login"),
+        {"email": student.member_no, "password": temp_pw},
+    )
+    assert resp.status_code == 302
+
+    # First-login middleware forces password change before portal
+    assert client.get(reverse("members:portal")).url == reverse("accounts:change_password")
+
+    # Change password, then portal opens cleanly
+    client.post(
+        reverse("accounts:change_password"),
+        {"new_password1": "MemberNewPass123!", "new_password2": "MemberNewPass123!"},
+    )
+    portal_resp = client.get(reverse("members:portal"))
+    assert portal_resp.status_code == 200
+    assert "No Email Student" in portal_resp.content.decode()
+
+
+@pytest.mark.django_db
+def test_provision_portal_login_from_member_detail_for_existing_member(client):
+    admin = User.objects.create_superuser(email="admin@lib.com", password="Pass12345!")
+    member, _ = services.register_member(
+        member_type=MemberType.EMPLOYEE,
+        full_name="Existing Emp",
+        phone="9876522222",
+        created_by=admin,
+        create_portal_account=False,
+    )
+    assert member.user is None
+
+    client.force_login(admin)
+    resp = client.post(reverse("members:member_portal_access", args=[member.pk]), {"mode": "temp"})
+    assert resp.status_code == 200
+    member.refresh_from_db()
+    assert member.user is not None
+    assert member.member_no in resp.content.decode()
