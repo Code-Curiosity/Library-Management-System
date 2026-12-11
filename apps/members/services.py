@@ -172,7 +172,7 @@ def register_member(
             )
             try:
                 account_services.send_set_password_email(portal_user, request=request)
-            except (smtplib.SMTPException, OSError) as exc:
+            except (smtplib.SMTPException, OSError, RuntimeError) as exc:
                 portal_user._email_error = str(exc)
         else:
             from django.utils.crypto import get_random_string
@@ -445,7 +445,7 @@ def provision_member_portal_login(
         member.user.save(update_fields=["must_change_password"])
         try:
             set_password_link = account_services.send_set_password_email(member.user, request=request)
-        except (smtplib.SMTPException, OSError) as exc:
+        except (smtplib.SMTPException, OSError, RuntimeError) as exc:
             set_password_link = account_services.build_set_password_link(member.user, request=request)
             member.user._email_error = str(exc)
     else:
