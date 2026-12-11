@@ -46,3 +46,5 @@ htmlcov/
 # Misc
 *.log
 *.bak
+.neon
+node_modules/
